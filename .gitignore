@@ -1,0 +1,16 @@
+.DS_Store
+/.build
+/.swiftpm
+*.xcodeproj/xcuserdata
+*.xcworkspace/xcuserdata
+DerivedData/
+# Reference emulators are local study material, not part of macbeeb.
+/reference
+/.build-*
+
+# Local secrets (notarisation credentials).
+.env*.local
+
+# The user's own sideways ROMs (not ours to distribute); tests use them
+# when they're here.
+/roms

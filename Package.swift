@@ -1,0 +1,68 @@
+// swift-tools-version: 6.2
+
+import PackageDescription
+
+// MacElk: an Acorn Electron emulator for the Mac, built the way MacBeeb is
+// (and from much of MacBeeb's code: the 6502, the disc and tape formats,
+// the TV, and the app around them).
+
+let package = Package(
+    name: "macelk",
+    platforms: [.macOS(.v26)],
+    products: [
+        .library(name: "ElkCore", targets: ["ElkCore"]),
+        .library(name: "ElkROMs", targets: ["ElkROMs"]),
+        .executable(name: "elk", targets: ["elk"]),
+        .executable(name: "macelk-mcp", targets: ["macelk-mcp"]),
+        .executable(name: "MacElk", targets: ["MacElk"]),
+        .executable(name: "m6502-gen", targets: ["m6502-gen"]),
+    ],
+    targets: [
+        // The emulation core: pure Swift, no UI or platform frameworks.
+        //
+        // Runtime exclusivity checks on class properties cost ~6x in the
+        // per-cycle hot loop, so they're off for the core. (Compile-time
+        // checks still apply.)
+        .target(
+            name: "ElkCore",
+            swiftSettings: [.unsafeFlags(["-enforce-exclusivity=unchecked"])]
+        ),
+
+        // The ROM images: the Electron's OS and BASIC and the expansions'
+        // (Acorn's and others' copyright, not GPL).
+        .target(name: "ElkROMs", dependencies: ["ElkCore"], resources: [.copy("ROMs"), .copy("Sounds")]),
+
+        // Screenshots and video recording (AVFoundation).
+        .target(name: "ElkCapture", dependencies: ["ElkCore"]),
+
+        // Runs a machine on its own thread, paced by audio or the wall
+        // clock; and the Mac's keyboard and game controllers as the
+        // Electron's.
+        .target(name: "ElkHost", dependencies: ["ElkCore", "ElkCapture", "ElkPrint"]),
+
+        // Print jobs, and drawing them on paper (from MacBeeb's BeebPrint).
+        .target(name: "ElkPrint"),
+
+        // The Mac app: SwiftUI, AppKit and Metal.
+        .executableTarget(name: "MacElk", dependencies: ["ElkCore", "ElkROMs", "ElkCapture", "ElkHost", "ElkPrint", "ElkAgentKit"]),
+
+        // Tools for AI agents, served over MCP (from MacBeeb's BeebAgentKit).
+        .target(name: "ElkAgentKit", dependencies: ["ElkCore", "ElkROMs", "ElkCapture", "ElkHost"]),
+        // The MCP server: a headless Electron, or the app's (--attach).
+        .executableTarget(name: "macelk-mcp", dependencies: ["ElkAgentKit", "ElkCore", "ElkROMs", "ElkHost"]),
+
+        // Headless command-line Electron.
+        .executableTarget(name: "elk", dependencies: ["ElkCore", "ElkROMs"]),
+
+        // 6502 state machine generator. Run `swift run m6502-gen` after
+        // changing M6502GenKit; a test checks the output is up to date.
+        .target(name: "M6502GenKit"),
+        .executableTarget(name: "m6502-gen", dependencies: ["M6502GenKit"]),
+
+        .testTarget(
+            name: "ElkCoreTests",
+            dependencies: ["ElkCore", "ElkROMs", "ElkHost", "ElkCapture", "M6502GenKit", "ElkAgentKit"],
+            resources: [.copy("Resources")]
+        ),
+    ]
+)
