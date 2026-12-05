@@ -1,10 +1,11 @@
 import AppKit
 import ElkCore
+import ElkLibrary
 import ElkROMs
 import SwiftUI
 
 /// The first thing MacElk shows (unless Settings says otherwise): a way
-/// into an Electron, its software and its expansions, and things worth
+/// into an Electron, the Game Library and the expansions, and things worth
 /// trying. After MacBeeb's.
 struct WelcomeView: View {
     static let windowID = "welcome"
@@ -17,7 +18,7 @@ struct WelcomeView: View {
             hero
             HStack(alignment: .top, spacing: 18) {
                 machineCard
-                softwareCard
+                gamesCard
                 expansionsCard
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -55,7 +56,7 @@ struct WelcomeView: View {
                 Text("MacElk")
                     .font(.system(size: 64, weight: .heavy, design: .rounded))
                     .foregroundStyle(LinearGradient(colors: [.white, Color(white: 0.78)], startPoint: .top, endPoint: .bottom))
-                Text("The Acorn Electron, on your Mac. Switch one on and type, load the games from tape and disc, plug in its expansions, and step through its 6502.")
+                Text("The Acorn Electron, on your Mac. Switch one on and type, play its best games from the Game Library, plug in its expansions, and step through its 6502.")
                     .font(.title3)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -87,11 +88,11 @@ struct WelcomeView: View {
         }
     }
 
-    private var softwareCard: some View {
+    private var gamesCard: some View {
         let recent = RecentDiscs.shared.urls.filter { FileManager.default.fileExists(atPath: $0.path) }
-        return WelcomeCard(colour: .yellow, symbol: "recordingtape", title: "Load Software",
-                           blurb: "Tapes (UEF, CSW) load at full speed; discs (ADFS, or DFS with ACP's 1770 DFS) fit a Plus 3 and boot. Or pick up a save state.") {
-            Media()
+        return WelcomeCard(colour: .yellow, symbol: "books.vertical", title: "Game Library",
+                           blurb: "The Electron Top 20, Elite, Repton, Chuckie Egg, Exile and more, with their box art and tapes, ready to play. Add your own, and keep your saves.") {
+            CoverFan()
         } actions: {
             if !recent.isEmpty {
                 WideMenu(title: "Open Recent Disc", items: recent.prefix(8).map { url in
@@ -102,10 +103,17 @@ struct WelcomeView: View {
                 Label("Open Tape, Disc or State…", systemImage: "folder")
                     .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+            .help("Opens it in a new Electron (you can drop one on an Electron's window too)")
+            Button { go { openWindow(id: BookshelfView.windowID) } } label: {
+                Label("Browse Games", systemImage: "gamecontroller")
+                    .frame(maxWidth: .infinity)
+            }
             .buttonStyle(.borderedProminent)
             .tint(.orange)
             .controlSize(.large)
-            .help("Opens it in a new Electron (you can drop one on an Electron's window too)")
+            .help("The Game Library: the Electron Top 20, as voted for by the retro community, and your own games")
         }
     }
 
@@ -333,21 +341,30 @@ private struct Keyboard: View {
     }
 }
 
-/// A cassette and a disc.
-private struct Media: View {
+/// Some of the library's covers, fanned out.
+private struct CoverFan: View {
+    static let names = ["chuckie-egg", "repton", "elite", "exile", "citadel"]
+    static let images: [NSImage] = names.compactMap { name in
+        ElkLibrary.bundle.url(forResource: name, withExtension: "jpg", subdirectory: "Covers").flatMap(NSImage.init(contentsOf:))
+    }
+
     var body: some View {
         ZStack {
             LinearGradient(colors: [Color.yellow.opacity(0.28), Color.orange.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            HStack(spacing: 26) {
-                Image(systemName: "recordingtape")
-                    .font(.system(size: 54, weight: .light))
-                    .rotationEffect(.degrees(-8))
-                Image(systemName: "opticaldiscdrive")
-                    .font(.system(size: 50, weight: .light))
-                    .rotationEffect(.degrees(6))
+            ZStack {
+                ForEach(Array(Self.images.enumerated()), id: \.offset) { index, image in
+                    let middle = Double(Self.images.count - 1) / 2
+                    let place = Double(index) - middle
+                    Image(nsImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 70, height: 96)
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                        .shadow(color: .black.opacity(0.5), radius: 6, y: 3)
+                        .rotationEffect(.degrees(place * 9), anchor: .bottom)
+                        .offset(x: place * 40, y: abs(place) * 7 + 10)
+                }
             }
-            .foregroundStyle(.white.opacity(0.9))
-            .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
         }
         .accessibilityHidden(true)
     }

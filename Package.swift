@@ -12,6 +12,7 @@ let package = Package(
     products: [
         .library(name: "ElkCore", targets: ["ElkCore"]),
         .library(name: "ElkROMs", targets: ["ElkROMs"]),
+        .library(name: "ElkLibrary", targets: ["ElkLibrary"]),
         .executable(name: "elk", targets: ["elk"]),
         .executable(name: "macelk-mcp", targets: ["macelk-mcp"]),
         .executable(name: "MacElk", targets: ["MacElk"]),
@@ -32,6 +33,12 @@ let package = Package(
         // (Acorn's and others' copyright, not GPL).
         .target(name: "ElkROMs", dependencies: ["ElkCore"], resources: [.copy("ROMs"), .copy("Sounds")]),
 
+        // The Game Library: the Electron Top 20's catalogue, tapes and
+        // covers (the games are their publishers' and authors' work, not
+        // GPL), My Games, and quick saves.
+        .target(name: "ElkLibrary", dependencies: ["ElkCore"], exclude: ["COVERS.md", "TAPES.md"],
+                resources: [.copy("Covers"), .copy("Data"), .copy("Tapes")]),
+
         // Screenshots and video recording (AVFoundation).
         .target(name: "ElkCapture", dependencies: ["ElkCore"]),
 
@@ -44,15 +51,16 @@ let package = Package(
         .target(name: "ElkPrint"),
 
         // The Mac app: SwiftUI, AppKit and Metal.
-        .executableTarget(name: "MacElk", dependencies: ["ElkCore", "ElkROMs", "ElkCapture", "ElkHost", "ElkPrint", "ElkAgentKit"]),
+        .executableTarget(name: "MacElk", dependencies: ["ElkCore", "ElkROMs", "ElkCapture", "ElkHost", "ElkPrint", "ElkAgentKit",
+                                                         "ElkLibrary"]),
 
         // Tools for AI agents, served over MCP (from MacBeeb's BeebAgentKit).
-        .target(name: "ElkAgentKit", dependencies: ["ElkCore", "ElkROMs", "ElkCapture", "ElkHost"]),
+        .target(name: "ElkAgentKit", dependencies: ["ElkCore", "ElkROMs", "ElkCapture", "ElkHost", "ElkLibrary"]),
         // The MCP server: a headless Electron, or the app's (--attach).
         .executableTarget(name: "macelk-mcp", dependencies: ["ElkAgentKit", "ElkCore", "ElkROMs", "ElkHost"]),
 
         // Headless command-line Electron.
-        .executableTarget(name: "elk", dependencies: ["ElkCore", "ElkROMs"]),
+        .executableTarget(name: "elk", dependencies: ["ElkCore", "ElkROMs", "ElkLibrary"]),
 
         // 6502 state machine generator. Run `swift run m6502-gen` after
         // changing M6502GenKit; a test checks the output is up to date.
@@ -61,7 +69,7 @@ let package = Package(
 
         .testTarget(
             name: "ElkCoreTests",
-            dependencies: ["ElkCore", "ElkROMs", "ElkHost", "ElkCapture", "M6502GenKit", "ElkAgentKit"],
+            dependencies: ["ElkCore", "ElkROMs", "ElkHost", "ElkCapture", "M6502GenKit", "ElkAgentKit", "ElkLibrary"],
             resources: [.copy("Resources")]
         ),
     ]

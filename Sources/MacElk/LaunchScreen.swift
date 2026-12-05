@@ -1,10 +1,12 @@
 import Foundation
 
 /// What MacElk shows when it opens: the welcome screen, or straight into an
-/// Electron. Chosen on the welcome screen and in Settings.
+/// Electron or the Game Library. Chosen on the welcome screen and in
+/// Settings.
 enum LaunchScreen: String, CaseIterable, Identifiable {
     case welcome
     case machine
+    case games
 
     var id: String { rawValue }
 
@@ -14,6 +16,7 @@ enum LaunchScreen: String, CaseIterable, Identifiable {
         switch self {
         case .welcome: "The Welcome Screen"
         case .machine: "An Acorn Electron"
+        case .games: "The Game Library"
         }
     }
 

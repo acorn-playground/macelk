@@ -76,6 +76,18 @@ struct AgentToolsTests {
         #expect(Self.text(tools.call("get_status", arguments: [:])).contains("tape:"))
     }
 
+    @Test func listAndPlayGames() {
+        let (tools, _) = Self.makeTools()
+        let list = Self.text(tools.call("list_games", arguments: [:]))
+        #expect(list.contains("elite: #1 Elite"))
+        #expect(list.split(separator: "\n").count == 21)
+        #expect(tools.call("play_game", arguments: ["id": "no-such-game"]).isError)
+        // Snapper's short: its title screen waits for SPACE.
+        let result = tools.call("play_game", arguments: ["id": "snapper"])
+        #expect(!result.isError)
+        #expect(Self.text(result).contains("Press SPACE BAR"), "\(Self.text(result))")
+    }
+
     @Test func loadDiscFitsAPlus3() {
         let (tools, session) = Self.makeTools()
         let path = testResources.appendingPathComponent("discs/bcdtest.ssd").path

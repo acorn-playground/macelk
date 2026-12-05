@@ -1,0 +1,277 @@
+{
+  "version": 1,
+  "title": "The Electron Top 20",
+  "subtitle": "Voted for by the retro community, from The Lairds Lair",
+  "source": {
+    "name": "The Lairds Lair",
+    "url": "https://www.youtube.com/watch?v=Ql3-Axef0ck",
+    "credit": "The top 20 was voted for by the retro community, and counted down by The Lairds Lair on YouTube. MacElk is an independent emulator and isn’t affiliated with The Lairds Lair. The games remain their authors’ and publishers’ work."
+  },
+  "games": [
+    {
+      "id": "elite",
+      "rank": 1,
+      "title": "Elite",
+      "publisher": "Acornsoft",
+      "authors": "Ian Bell and David Braben",
+      "year": 1984,
+      "description": "Trade, fight and explore across eight galaxies in the game that defined open-world space sims. Start as a Harmless pilot with 100 credits and a Cobra Mk III, and work your way up to Elite.",
+      "tapeFile": "elite.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "citadel",
+      "rank": 2,
+      "title": "Citadel",
+      "publisher": "Superior Software",
+      "authors": "Michael Jakobsen",
+      "year": 1986,
+      "description": "A huge flick-screen arcade adventure, exploring room after room of a castle full of puzzles, traps and creatures. Mapping it is half the fun.",
+      "tapeFile": "citadel.uef",
+      "tip": "Press Space at the title screen, choose a key layout and answer its questions, and the rest of the game loads.",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "snapper",
+      "rank": 3,
+      "title": "Snapper",
+      "publisher": "Acornsoft",
+      "authors": "Jonathan Griffiths",
+      "year": 1984,
+      "description": "Acornsoft’s maze chase: eat the dots, avoid the monsters, and turn the tables with a power pill. Quick to pick up and hard to put down.",
+      "tapeFile": "snapper.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "repton",
+      "rank": 4,
+      "title": "Repton",
+      "publisher": "Superior Software",
+      "authors": "Tim Tyler",
+      "year": 1985,
+      "description": "The original: guide Repton through screens of diamonds and falling rocks against the clock, with passwords to skip ahead. Superior’s best-loved series started here.",
+      "tapeFile": "repton.uef",
+      "tip": "Press Space at the title screen and the rest of the game loads.",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "exile",
+      "rank": 5,
+      "title": "Exile",
+      "publisher": "Superior Software",
+      "authors": "Richard Williams, Peter J. M. Irvin and Jeremy Smith",
+      "year": 1988,
+      "description": "Explore the caves of the planet Phoebus in a sprawling, physics-driven adventure of gravity, inertia, teleports and unpredictable creatures. One of the most ambitious games of its day, and it fits in an Electron.",
+      "tapeFile": "exile.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "chuckie-egg",
+      "rank": 6,
+      "title": "Chuckie Egg",
+      "publisher": "A&F Software",
+      "authors": "Doug Anderson",
+      "year": 1984,
+      "description": "Hen-House Harry climbs ladders and dodges ostriches to collect a dozen eggs per level, while a caged mother duck waits to be let loose. A platform classic for up to four players, taking turns.",
+      "tapeFile": "chuckie-egg.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "arcadians",
+      "rank": 7,
+      "title": "Arcadians",
+      "publisher": "Acornsoft",
+      "authors": "Orlando",
+      "year": 1983,
+      "description": "Swooping, diving waves of aliens in Acornsoft’s polished take on the arcade game Galaxian. Clear each formation before it picks you off.",
+      "tapeFile": "arcadians.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "palace-of-magic",
+      "rank": 8,
+      "title": "Palace of Magic",
+      "publisher": "Superior Software",
+      "authors": "Martyn Howard",
+      "year": 1988,
+      "description": "A flick-screen arcade adventure through a magical palace, solving its puzzles with the objects you find along the way. A big world to map and explore.",
+      "tapeFile": "palace-of-magic.uef",
+      "tip": "The title screen waits for Space before the rest of the game loads. Once it has, the screen stays blank until you press Space again.",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "repton-3",
+      "rank": 9,
+      "title": "Repton 3",
+      "publisher": "Superior Software",
+      "authors": "Tim Tyler and Matthew Atkinson",
+      "year": 1987,
+      "description": "Repton digs for diamonds through puzzle screens of falling rocks, fungus and time capsules. Editors are included, to design your own maps and graphics.",
+      "tapeFile": "repton-3.uef",
+      "tip": "At the title screen, press 1 for the game or 2 for the editor, and that part loads.",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "dunjunz",
+      "rank": 10,
+      "title": "Dunjunz",
+      "publisher": "Bug-Byte",
+      "authors": "Julian Avis",
+      "year": 1987,
+      "description": "A Gauntlet-style dungeon crawl seen from above: fight through mazes of monsters, collecting keys, food and treasure on the way to the exit. Best with friends playing at the same time.",
+      "tapeFile": "dunjunz.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "boffin-2",
+      "rank": 11,
+      "title": "Boffin 2",
+      "publisher": "Addictive Games",
+      "description": "A platform game from Addictive Games, following on from their Boffin, with screen after screen to jump and climb through. This tape is a modified version.",
+      "tapeFile": "boffin-2.uef",
+      "command": "*RUN",
+      "tip": "Its first program is machine code, so it’s loaded with *RUN rather than CHAIN \"\".",
+      "machine": {
+        "summary": "Acorn Electron"
+      },
+      "year": 1985,
+      "authors": "Paul O' Malley"
+    },
+    {
+      "id": "starship-command",
+      "rank": 12,
+      "title": "Starship Command",
+      "publisher": "Acornsoft",
+      "authors": "Peter J. M. Irvin",
+      "year": 1984,
+      "description": "Captain a rotating starship at the centre of the screen, fighting off waves of enemy craft with torpedoes and shields. Do well and Star Fleet gives you a new command.",
+      "tapeFile": "starship-command.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "twin-kingdom-valley",
+      "rank": 13,
+      "title": "Twin Kingdom Valley",
+      "publisher": "Bug-Byte",
+      "authors": "Trevor Hall",
+      "year": 1988,
+      "description": "An adventure with pictures, exploring two kingdoms of castles, forests and caves in search of treasure. Its characters wander, fight and get on with their lives whether you’re there or not.",
+      "tapeFile": "twin-kingdom-valley.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "frak",
+      "rank": 14,
+      "title": "Frak!",
+      "publisher": "Aardvark",
+      "authors": "Orlando",
+      "year": 1986,
+      "description": "Trogg the caveman swings his yo-yo at monsters as he climbs ladders and ropes to collect the keys on each level. Famous for its cheeky catchphrase.",
+      "tapeFile": "frak.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "thrust",
+      "rank": 15,
+      "title": "Thrust",
+      "publisher": "Superior Software",
+      "authors": "Peter J. M. Irvin and Jeremy Smith",
+      "year": 1986,
+      "description": "Steer a ship against gravity and inertia into planetary caverns, tow a heavy pod back out on a tether, and destroy the reactor on the way if you dare. Simple to learn, and a lifetime to master.",
+      "tapeFile": "thrust.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "frenzy",
+      "rank": 16,
+      "title": "Frenzy",
+      "publisher": "Micro Power",
+      "year": 1985,
+      "description": "Fence off the screen a piece at a time, drawing lines to claim territory while enemies bounce around inside. Claim enough of it to clear the level.",
+      "tapeFile": "frenzy.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      }
+    },
+    {
+      "id": "yie-ar-kung-fu",
+      "rank": 17,
+      "title": "Yie Ar Kung-Fu",
+      "publisher": "Imagine",
+      "year": 1986,
+      "description": "The Konami arcade fighting game: Oolong takes on a series of martial arts masters, each with their own weapons and moves. Kick and punch, high and low, to win each bout.",
+      "tapeFile": "yie-ar-kung-fu.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      },
+      "authors": "Peter Johnson"
+    },
+    {
+      "id": "ghouls",
+      "rank": 18,
+      "title": "Ghouls",
+      "publisher": "Micro Power",
+      "year": 1984,
+      "description": "A platform game through the rooms of a haunted house, jumping across crumbling floors, springs and moving platforms while ghosts give chase. Reach the top of each screen to go on to the next.",
+      "tapeFile": "ghouls.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      },
+      "authors": "David J. Hoskins"
+    },
+    {
+      "id": "crazee-rider",
+      "rank": 19,
+      "title": "Crazee Rider",
+      "publisher": "Superior Software",
+      "year": 1987,
+      "description": "Superior Software’s motorbike racer, seen from behind the rider as the road rushes towards you. Lean into the bends and weave past the other riders.",
+      "tapeFile": "crazee-rider.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      },
+      "authors": "Kevin Edwards"
+    },
+    {
+      "id": "skirmish",
+      "rank": 20,
+      "title": "Skirmish",
+      "publisher": "Go-Dax",
+      "description": "Joust-style flapping combat for one or two players: rise above your opponent and come down on them before they come down on you. Quick to learn, and fierce with a friend.",
+      "tapeFile": "skirmish.uef",
+      "machine": {
+        "summary": "Acorn Electron"
+      },
+      "year": 1988,
+      "authors": "Stuart Cheshire and Delos D. Harriman"
+    }
+  ]
+}

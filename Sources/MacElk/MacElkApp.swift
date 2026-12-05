@@ -74,6 +74,31 @@ struct MacElkApp: App {
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                     .disabled(machine == nil)
                 Divider()
+                // Not F5/F6 alone (the Electron's keys) or ⌘F5 (VoiceOver).
+                Button("Quick Save") { machine?.quickSave() }
+                    .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF6FunctionKey)!)), modifiers: [.command, .shift])
+                    .disabled(machine?.snapshotOwner == nil || machine?.snapshotBusy == true)
+                    .help("Saves the Game Library game that's playing exactly as it is; the last five are kept")
+                Button("Quick Load") { machine?.quickLoad() }
+                    .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF5FunctionKey)!)), modifiers: [.command, .shift])
+                    .disabled(machine?.snapshotHistory.isEmpty ?? true || machine?.snapshotBusy == true)
+                    .help("Goes back to the game's newest quick save")
+                Menu("Snapshots") {
+                    if let machine, let owner = machine.snapshotOwner {
+                        if machine.snapshotHistory.isEmpty {
+                            Text("No snapshots of \(owner.title) yet")
+                        }
+                        ForEach(Array(machine.snapshotHistory.enumerated()), id: \.element.id) { index, snapshot in
+                            Button("\(index + 1). \(snapshot.created.formatted(date: .abbreviated, time: .standard))") {
+                                machine.quickLoad(snapshot)
+                            }
+                        }
+                    } else {
+                        Text("Play a game from the Game Library to take snapshots")
+                    }
+                }
+                .disabled(machine == nil)
+                Divider()
                 Button(machine?.recordingURL == nil ? "Start Recording…" : "Stop Recording") { machine?.toggleRecording() }
                     .keyboardShortcut("r", modifiers: [.command, .option])
                     .disabled(machine == nil)
@@ -212,6 +237,12 @@ struct MacElkApp: App {
         }
         .defaultSize(width: 760, height: 520)
 
+        Window(BookshelfView.title, id: BookshelfView.windowID) {
+            BookshelfView()
+        }
+        .defaultSize(width: 1040, height: 780)
+        .defaultLaunchBehavior(LaunchScreen.atLaunch == .games ? .presented : .suppressed)
+
         Window("Print Centre", id: PrintCentre.windowID) {
             PrintCentreWindow()
         }
@@ -219,6 +250,7 @@ struct MacElkApp: App {
         .commands {
             CommandGroup(before: .windowList) {
                 WelcomeMenuItem()
+                BookshelfMenuItem()
                 PrintCentreMenuItem()
                 Divider()
             }
@@ -255,9 +287,10 @@ struct MachineWindow: View {
     var body: some View {
         MachineScreen(machine: machine)
             .task {
-                // What the welcome screen opened it for.
+                // What the welcome screen or the Game Library opened it for.
                 if let launch = MachineController.pendingLaunch {
                     MachineController.pendingLaunch = nil
+                    MachineController.frontmost = machine
                     launch(machine)
                 }
             }
@@ -376,6 +409,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // app bundle.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+        // Clears out interrupted quick saves, and reads My Games.
+        _ = GameLibrary.shared
         WelcomeReturn.start()
     }
 

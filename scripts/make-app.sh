@@ -24,6 +24,8 @@ cp "$BIN/MacElk" "$APP/Contents/MacOS/"
 cp "$BIN/macelk-mcp" "$APP/Contents/MacOS/"
 cp Resources/Info.plist "$APP/Contents/"
 cp -R "$BIN/macelk_ElkROMs.bundle" "$APP/Contents/Resources/"
+# The Game Library's catalogue, tapes and covers.
+cp -R "$BIN/macelk_ElkLibrary.bundle" "$APP/Contents/Resources/"
 # The icon: Icon Composer's AppIcon.icon (drawn by Tools/icon/draw.py),
 # compiled to Assets.car for macOS 26 and AppIcon.icns.
 xcrun actool Resources/AppIcon.icon --compile "$APP/Contents/Resources" --platform macosx \

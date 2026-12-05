@@ -21,6 +21,9 @@ final class EmulatorNSView: MTKView {
     /// Forgets the keys held on the Mac: the machine's been replaced (a
     /// loaded state), so they've been released on the Electron.
     static let resetKeys = Notification.Name("MacElkResetKeys")
+    /// Brings the host's window to the front (the Game Library's played a
+    /// game in it).
+    static let bringToFront = Notification.Name("MacElkBringToFront")
     /// The picture's height at 100%: the default window's.
     static let actualHeight: CGFloat = 720
     /// Called with the zoom the picture's at when the view's resized.
@@ -61,6 +64,11 @@ final class EmulatorNSView: MTKView {
         window.setFrame(frame, display: true, animate: true)
     }
 
+    @objc private func bringToFront(_ notification: Notification) {
+        guard (notification.object as AnyObject?) === host else { return }
+        window?.makeKeyAndOrderFront(nil)
+    }
+
     @objc private func resetKeys(_ notification: Notification) {
         guard (notification.object as AnyObject?) === host else { return }
         translator.reset()
@@ -87,6 +95,7 @@ final class EmulatorNSView: MTKView {
         center.addObserver(self, selector: #selector(windowWillClose), name: NSWindow.willCloseNotification, object: window)
         center.addObserver(self, selector: #selector(applyZoom), name: Self.setZoom, object: nil)
         center.addObserver(self, selector: #selector(resetKeys), name: Self.resetKeys, object: nil)
+        center.addObserver(self, selector: #selector(bringToFront), name: Self.bringToFront, object: nil)
         if window?.isKeyWindow == true {
             onBecomeKey()
         }

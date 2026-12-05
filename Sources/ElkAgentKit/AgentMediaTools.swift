@@ -118,7 +118,7 @@ extension AgentTools {
 
         Tool(definition: ToolDefinition(
             name: "load_tape",
-            description: "Put a .uef or .csw tape image in the cassette recorder. With load=true (default), types CHAIN \"\" (after *TAPE if a Plus 3 is fitted) and runs until the program waits for input. Tapes load at real speed (1200 baud: a few KB takes about a minute of emulated time, which runs much faster). Use command for tapes that load another way, e.g. \"*RUN\".",
+            description: "Put a .uef or .csw tape image in the cassette recorder. With load=true (default), types CHAIN \"\" (after *TAPE if a Plus 3 is fitted) and runs until it's loaded: the motor off for 20 seconds, nothing read for 10 with it on (a loader waiting for a key), or the tape's end. Tapes load at real speed (1200 baud: a few KB takes about a minute of emulated time, which runs much faster). Use command for tapes that load another way, e.g. \"*RUN\".",
             inputSchema: schema(["path": prop("string", "Path to the .uef or .csw file"),
                                  "load": prop("boolean", "Load the first program (default true)"),
                                  "command": prop("string", "Command to load with (default CHAIN \"\")"),
@@ -139,9 +139,12 @@ extension AgentTools {
                 let loaded = "tape: \(url.lastPathComponent) (\(length)s long)"
                 guard load else { return loaded }
                 m.paste((m.diskController != nil ? "*TAPE\n" : "") + command + "\n")
-                session.advance(seconds: 1)
-                let idle = runUntilIdle(session, maxSeconds: maxSeconds)
-                return summary(session, extra: loaded + (idle ? "" : "\n(still running after \(maxSeconds)s)"))
+                // Until it's loaded: a program that's taken over reads the
+                // keyboard itself, so it never looks idle to the OS.
+                let result = m.runUntilTapeLoaded(maxSeconds: maxSeconds) { session.advance(seconds: $0) }
+                let note = !result.started ? "\n(the tape didn't start: try another command)"
+                    : result.finished ? "" : "\n(still loading after \(maxSeconds)s)"
+                return summary(session, extra: loaded + note)
             })
         },
 

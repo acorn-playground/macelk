@@ -327,3 +327,42 @@ extension Electron {
         return "break \(breakHeld) held [\(held.joined(separator: " "))] events \(keyEvents.count)"
     }
 }
+
+extension Electron {
+    /// Runs until a tape's been loaded: until, once the motor's started,
+    /// either it's been off for 20 seconds (loaders pause for less between
+    /// files) or nothing's been read from the tape for 10 (a loader that
+    /// waits for a key with the motor on), or the tape's run out, or
+    /// `maxSeconds` of emulated
+    /// time. `advance` runs the machine (a session may have its own way).
+    /// Returns whether the motor started, and whether it finished in time.
+    public func runUntilTapeLoaded(maxSeconds: Double, advance: ((Double) -> Void)? = nil) -> (started: Bool, finished: Bool) {
+        let advance = advance ?? { self.run(seconds: $0) }
+        var elapsed = 0.0, off = 0.0, quiet = 0.0
+        var started = false, read = false
+        var bytes = ula.tapeBytesRead
+        while elapsed < maxSeconds {
+            advance(0.1)
+            elapsed += 0.1
+            if ula.motorOn {
+                started = true
+                off = 0
+            } else {
+                off += 0.1
+            }
+            // (Quiet only counts with the motor on: between files a loader
+            // may stop it to get on with something.)
+            // Nor before the first byte (a tape may start with a long leader).
+            if ula.tapeBytesRead != bytes || !ula.motorOn || !read {
+                read = read || ula.tapeBytesRead != bytes
+                bytes = ula.tapeBytesRead
+                quiet = 0
+            } else {
+                quiet += 0.1
+            }
+            // (Or the tape's run out: nothing more's coming.)
+            if started && (off >= 20 || quiet >= 10 || (tape?.isAtEnd ?? true)) { return (true, true) }
+        }
+        return (started, false)
+    }
+}

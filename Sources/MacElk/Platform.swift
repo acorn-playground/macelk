@@ -10,6 +10,12 @@ enum Platform {
         case discs, tapes, saveState, png, movie, rom, pdf, any
         /// Discs, tapes and save states: what an Electron can open.
         case media
+        /// Pictures (covers).
+        case images
+        /// Tapes and discs (a game's).
+        case tapesAndDiscs
+        /// Tapes, discs and pictures (games and their covers).
+        case tapesDiscsAndImages
     }
 
     static let stateType = UTType(exportedAs: "com.accidentalfish.macelk.state", conformingTo: .data)
@@ -30,12 +36,17 @@ enum Platform {
         case .pdf: [.pdf]
         case .any: []
         case .media: discTypes + tapeTypes + contentTypes(.saveState)
+        case .images: [.image]
+        case .tapesAndDiscs: tapeTypes + discTypes
+        case .tapesDiscsAndImages: tapeTypes + discTypes + [.image]
         }
     }
 
-    static func chooseFiles(_ kind: FileKind, message: String? = nil, completion: @MainActor ([URL]) -> Void) {
+    static func chooseFiles(_ kind: FileKind, multiple: Bool = false, message: String? = nil,
+                            completion: @MainActor ([URL]) -> Void) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = contentTypes(kind)
+        panel.allowsMultipleSelection = multiple
         panel.allowsOtherFileTypes = true
         if let message {
             panel.message = message
@@ -76,6 +87,21 @@ enum Platform {
         alert.messageText = title
         alert.informativeText = message
         alert.runModal()
+    }
+
+    /// Asks before doing something; true if the user said to go ahead.
+    static func confirm(title: String, message: String, action: String, destructive: Bool = false) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: action)
+        alert.addButton(withTitle: "Cancel")
+        alert.buttons.first?.hasDestructiveAction = destructive
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    static func reveal(_ url: URL) {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
     static func readClipboardText(_ completion: @MainActor (String) -> Void) {

@@ -17,7 +17,12 @@ import ElkCore
 ///   (the debugger's Pause or Continue), `debugstep` (Step Into),
 ///   `debugbreak` (a breakpoint at the PC and a watchpoint),
 ///   `timeline`, `settings`, `printcentre`, `welcome`, `mcp` (Connect an AI Agent), `mcplog` (MCP Activity), `pause`, `plus1`, `plus3`, `text` (writes the screen's
-///   text and the CPU's state to text.txt).
+///   text and the CPU's state to text.txt); for the Game Library,
+///   `library` (opens it), `select:ID` (opens it showing a top 20 game's
+///   details, or `select:mygames` for My Games), `play:ID` (plays a top 20
+///   game in the machine in front), `addgame:PATH` (adds a tape, disc or
+///   picture to My Games, opening its details sheet, captured as
+///   NAME-sheet.png), `quicksave` and `quickload`.
 /// - `com.accidentalfish.macelk.open`, object a path: opens it as if
 ///   dropped on the window (a disc, tape or save state).
 @MainActor
@@ -69,6 +74,21 @@ enum DocumentationCapture {
                 case "welcome": machine.windowRequested = WelcomeView.windowID
                 case "mcp": machine.windowRequested = MCPSetupView.windowID
                 case "mcplog": machine.windowRequested = AgentLogView.windowID
+                case "library": machine.windowRequested = BookshelfView.windowID
+                case "quicksave": machine.quickSave()
+                case "quickload": machine.quickLoad()
+                case _ where action.hasPrefix("select:"):
+                    machine.windowRequested = BookshelfView.windowID
+                    GameLibrary.shared.requestedSelection = String(action.dropFirst("select:".count))
+                case _ where action.hasPrefix("play:"):
+                    // Once, not once per machine.
+                    guard machine === (MachineController.frontmost ?? machine),
+                          let game = GameLibrary.shared.catalogue.game(id: String(action.dropFirst("play:".count))) else { break }
+                    Player.play(game) { machine.windowRequested = MachineWindow.windowID }
+                case _ where action.hasPrefix("addgame:"):
+                    guard machine === (MachineController.frontmost ?? machine) else { break }
+                    machine.windowRequested = BookshelfView.windowID
+                    GameLibrary.shared.addFiles([URL(fileURLWithPath: String(action.dropFirst("addgame:".count)))])
                 case "pause": machine.togglePause()
                 case "text":
                     // The screen's text and the CPU's state, in NAME-text.txt.
@@ -122,6 +142,8 @@ enum DocumentationCapture {
                 drawPicture(of: emulator, into: rep, frameView: frameView)
             } else if !window.title.isEmpty {
                 suffix = window.title.lowercased().replacingOccurrences(of: " ", with: "-")
+            } else if window.sheetParent != nil {
+                suffix = "sheet"
             } else {
                 continue
             }

@@ -123,6 +123,9 @@ public struct ElectronULA: Codable, Sendable {
     // Transmit: a 1200 baud bit clock, running whatever the comms mode.
     var outBits = 0
     var outClock = 0
+    /// Bytes read from tape so far (received, then read by the CPU): how
+    /// tools tell a loader's still loading.
+    public internal(set) var tapeBytesRead = 0
     /// Bytes written to tape (in cassette out mode), for saving.
     public var transmitted: [UInt8] = []
     public var recordsTransmitted = false
@@ -151,7 +154,10 @@ public struct ElectronULA: Codable, Sendable {
             if !peek { powerOnReset = false }
             return value
         case 0x04:
-            if !peek { status &= ~Interrupt.receiveFull }
+            if !peek {
+                if status & Interrupt.receiveFull != 0 && commsMode == .cassetteIn { tapeBytesRead &+= 1 }
+                status &= ~Interrupt.receiveFull
+            }
             return dataShift
         default:
             // The Issue 6 ULA's open bus (the Issue 4's gives the OS ROM).

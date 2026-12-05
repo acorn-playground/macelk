@@ -1,6 +1,7 @@
 import ElkCapture
 import ElkCore
 import ElkHost
+import ElkLibrary
 import ElkROMs
 import CoreGraphics
 import Foundation
@@ -320,6 +321,7 @@ final class MachineController {
             discNames = [:]
             bootDiscPath = nil
             tapeName = file.snapshot.hasTape ? "Tape" : nil
+            setOwner(nil)
             Platform.noteRecentDocument(url)
             showToast("Loaded \(url.deletingPathExtension().lastPathComponent)")
         } catch {
@@ -382,7 +384,10 @@ final class MachineController {
 
     /// Puts a tape in the recorder and, with `load`, types CHAIN "" to load
     /// its first program (*TAPE first, if a Plus 3 is the filing system).
-    func insertTape(_ url: URL, load: Bool = true) {
+    ///
+    /// `owner`: the Game Library game it is, which owns quick saves (and
+    /// names it); otherwise it's the user's file, noted as recent.
+    func insertTape(_ url: URL, load: Bool = true, owner: GameOwner? = nil) {
         let tape: Tape
         do {
             let data = [UInt8](try Data(contentsOf: url))
@@ -393,10 +398,20 @@ final class MachineController {
         }
         host.send(.insertTape(tape.state))
         if load {
-            host.send(.paste(setup.plus3 != nil || MachineSetup.Cartridge.hasDiscInterface(setup) ? "*TAPE\nCHAIN \"\"\n" : "CHAIN \"\"\n"))
+            typeAtTape("CHAIN \"\"")
         }
-        tapeName = url.lastPathComponent
-        Platform.noteRecentDocument(url)
+        tapeName = owner?.title ?? url.lastPathComponent
+        setOwner(owner)
+        if owner == nil {
+            Platform.noteRecentDocument(url)
+        }
+    }
+
+    /// Types a command for the tape filing system (*TAPE first, if a Plus 3
+    /// or a disc interface is the filing system).
+    private func typeAtTape(_ command: String) {
+        let hasDiscs = setup.plus3 != nil || MachineSetup.Cartridge.hasDiscInterface(setup)
+        host.send(.paste((hasDiscs ? "*TAPE\n" : "") + command + "\n"))
     }
 
     /// The SD card image file `setup` has, opened, for the machine; a
@@ -469,6 +484,9 @@ final class MachineController {
     func ejectTape() {
         host.send(.insertTape(nil))
         tapeName = nil
+        if snapshotOwner?.kind == .tape {
+            setOwner(nil)
+        }
     }
 
     // MARK: Discs
@@ -498,7 +516,11 @@ final class MachineController {
     /// Puts the disc image at `url` in `drive`; writes go back to the file.
     /// A Plus 3 is fitted if there isn't one (with ACP's DFS for a DFS
     /// disc). With `boot`, drive 0's disc is booted.
-    func insertDisc(_ url: URL, drive: Int = 0, boot: Bool = true) {
+    ///
+    /// `owner`: the Game Library game it is (in drive 0), which owns quick
+    /// saves (and names it); otherwise it's the user's file, noted as
+    /// recent.
+    func insertDisc(_ url: URL, drive: Int = 0, boot: Bool = true, owner: GameOwner? = nil) {
         guard let data = try? Data(contentsOf: url) else {
             Platform.showError(CocoaError(.fileReadUnknown))
             return
@@ -532,12 +554,15 @@ final class MachineController {
                 try? Data(bytes).write(to: url, options: .atomic)
             }
         }))
-        discNames[drive] = url.lastPathComponent
+        discNames[drive] = owner?.title ?? url.lastPathComponent
         if drive == 0 {
             bootDiscPath = url.standardizedFileURL.path
+            setOwner(owner)
         }
-        Platform.noteRecentDocument(url)
-        RecentDiscs.shared.add(url)
+        if owner == nil {
+            Platform.noteRecentDocument(url)
+            RecentDiscs.shared.add(url)
+        }
         guard boot && drive == 0 else { return }
         if discInterface {
             // Its DFS is the filing system: SHIFT-BREAK boots.
@@ -597,6 +622,9 @@ final class MachineController {
         discNames[drive] = nil
         if drive == 0 {
             bootDiscPath = nil
+            if snapshotOwner?.kind == .disc {
+                setOwner(nil)
+            }
         }
     }
 
@@ -615,6 +643,157 @@ final class MachineController {
             return false
         }
         return true
+    }
+
+    // MARK: Game Library and quick saves
+
+    /// The Game Library game in the machine, whose quick saves these are.
+    private(set) var snapshotOwner: GameOwner?
+    /// Its quick saves, newest first.
+    private(set) var snapshotHistory: [SnapshotManifest] = []
+    /// A quick save or load is under way.
+    private(set) var snapshotBusy = false
+
+    private func setOwner(_ owner: GameOwner?) {
+        guard owner != snapshotOwner else { return }
+        snapshotOwner = owner
+        refreshSnapshotHistory()
+    }
+
+    func refreshSnapshotHistory() {
+        guard let owner = snapshotOwner else {
+            snapshotHistory = []
+            return
+        }
+        Task {
+            let history = await GameLibrary.shared.snapshots.history(owner: owner.id)
+            if snapshotOwner?.id == owner.id {
+                snapshotHistory = history
+            }
+        }
+    }
+
+    /// Whether there's a tape or disc in the machine that playing something
+    /// else would take out.
+    var isPlayingSomething: Bool {
+        discNames[0] != nil || tapeName != nil
+    }
+
+    /// Plays a Game Library game: a fresh machine set up as it needs (not
+    /// saved as the setup for new windows), its tape or disc in, and
+    /// started as it says.
+    func play(_ owner: GameOwner, setup new: MachineSetup, media url: URL, start: StartMethod) {
+        setup = new
+        let (configuration, missing) = new.configuration()
+        sendSDCard(new)
+        // Always a fresh machine, even if it's the same hardware.
+        host.send(.changeMachine(configuration))
+        host.send(.insertTape(nil))
+        host.send(.insertDisc(image: nil, format: .adf, drive: 0, onWrite: nil))
+        host.send(.insertDisc(image: nil, format: .adf, drive: 1, onWrite: nil))
+        discNames = [:]
+        bootDiscPath = nil
+        tapeName = nil
+        if !missing.isEmpty {
+            showToast("Can't find \(missing.joined(separator: ", ")): left out")
+        }
+        switch owner.kind {
+        case .tape:
+            insertTape(url, load: start == .load, owner: owner)
+            if case .type(let command) = start {
+                let command = command.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !command.isEmpty { typeAtTape(command) }
+            }
+        case .disc:
+            insertDisc(url, drive: 0, boot: start == .load, owner: owner)
+            if case .type(let command) = start {
+                let command = command.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !command.isEmpty else { break }
+                // A DFS disc's commands go to the DFS (ADFS is the Plus 3's
+                // first choice).
+                let format = Disc.ImageFormat(path: url.path)
+                let prefix = (format == .ssd || format == .dsd) && new.plus3 != nil ? "*DISC\n" : ""
+                host.send(.perform { m in
+                    m.runUntilIdle(maxSeconds: 5)
+                    m.paste(prefix + command + "\n")
+                })
+            }
+        }
+        NotificationCenter.default.post(name: EmulatorNSView.bringToFront, object: host)
+    }
+
+    /// Takes a snapshot of the machine, tape, discs and all, for the game
+    /// in it.
+    func quickSave() {
+        guard let owner = snapshotOwner else {
+            showToast("Play a game from the Game Library to quick save")
+            return
+        }
+        guard !snapshotBusy else { return }
+        snapshotBusy = true
+        let manifest = SnapshotManifest(owner: owner.id, gameID: owner.gameID, title: owner.title, mediaKind: owner.kind)
+        Task {
+            defer { snapshotBusy = false }
+            do {
+                // One consistent capture, between slices on the emulation
+                // thread; everything else happens off it.
+                let state = try await host.perform { SaveStateFile($0) }
+                let frame = host.frame?.pixels
+                let thumbnail = await Task.detached {
+                    frame.flatMap { Screenshot.png(pixels: $0, width: EmulatorHost.Frame.width, height: EmulatorHost.Frame.height) }
+                }.value
+                let library = GameLibrary.shared
+                let history = try await library.snapshots.save(state, thumbnailPNG: thumbnail, manifest: manifest)
+                if snapshotOwner?.id == owner.id {
+                    snapshotHistory = history
+                }
+                library.noteSnapshotsChanged()
+                showToast("Snapshot saved · \(history.count) of \(library.snapshots.limit)")
+            } catch {
+                showToast("Couldn't save a snapshot")
+                Platform.showError(error)
+            }
+        }
+    }
+
+    /// Restores a snapshot (the newest of the game's, by default). It's
+    /// checked before the running machine is touched. A disc comes back as
+    /// it was saved, in memory: what the game writes to it after that
+    /// isn't written back to the file.
+    func quickLoad(_ chosen: SnapshotManifest? = nil) {
+        guard let manifest = chosen ?? snapshotHistory.first else {
+            showToast("No snapshots yet")
+            return
+        }
+        guard !snapshotBusy else { return }
+        snapshotBusy = true
+        let library = GameLibrary.shared
+        Task {
+            defer { snapshotBusy = false }
+            do {
+                let file = try await library.snapshots.load(manifest)
+                let error: Error? = await withCheckedContinuation { continuation in
+                    host.send(.loadState(file) { continuation.resume(returning: $0) })
+                }
+                if let error { throw error }
+                NotificationCenter.default.post(name: EmulatorNSView.resetKeys, object: host)
+                let configuration = file.configuration
+                var new = setup
+                new.memory = configuration.memory
+                new.plus1 = configuration.plus1
+                new.plus3 = configuration.plus3
+                setup = new
+                let kind = manifest.mediaKind ?? (file.snapshot.hasTape ? .tape : .disc)
+                discNames = kind == .disc ? [0: manifest.title] : [:]
+                bootDiscPath = nil
+                tapeName = file.snapshot.hasTape ? (kind == .tape ? manifest.title : "Tape") : nil
+                snapshotOwner = GameOwner(id: manifest.owner, gameID: manifest.gameID, title: manifest.title, kind: kind)
+                snapshotHistory = await library.snapshots.history(owner: manifest.owner)
+                showToast("Snapshot restored")
+            } catch {
+                Platform.showError(error)
+            }
+        }
     }
 
     // MARK: Toast

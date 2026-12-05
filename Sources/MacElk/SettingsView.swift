@@ -34,7 +34,7 @@ struct GeneralSettingsView: View {
                     }
                 }
                 .pickerStyle(.radioGroup)
-                Text("The welcome screen leads to everything: an Electron, its software and its expansions. With it, closing your last window brings it back, and closing it quits MacElk. Takes effect the next time MacElk opens; Window ▸ Welcome to MacElk shows the welcome screen any time.")
+                Text("The welcome screen leads to everything: an Electron, the Game Library, its software and its expansions. With it, closing your last window brings it back, and closing it quits MacElk. Takes effect the next time MacElk opens; Window ▸ Welcome to MacElk shows the welcome screen any time, and Window ▸ Game Library (⇧⌘K) the Electron Top 20 and your own games.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

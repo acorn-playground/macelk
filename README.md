@@ -14,6 +14,11 @@ Tests boot the emulator, so run them optimised:
 
     swift test -c release
 
+Loading every game in the Game Library from its tape takes longer (about
+a minute), so it only runs when asked:
+
+    MACELK_GAME_TESTS=1 swift test -c release --filter TopTwentyTapeTests
+
 ## What's emulated
 
 - **The Electron:** a cycle-exact 6502 on the ULA's bus, with RAM slowed
@@ -46,12 +51,38 @@ Tests boot the emulator, so run them optimised:
 
 The peripherals follow MAME's Electron devices (Nigel Barnes).
 
+## Game Library
+
+Window ▸ Game Library (⇧⌘K), or Browse Games on the welcome screen, opens
+a bookshelf of the **Electron Top 20**: the twenty Electron games voted
+for by the retro community and counted down by
+[The Lairds Lair](https://www.youtube.com/watch?v=Ql3-Axef0ck), from
+Skirmish at 20 to Elite at 1. Each comes with its cover and its tape, so
+it's ready to play: Play sets up an Electron as the game needs (a fresh
+one, in the window in front, or a new window), puts the tape in and loads
+it at full speed. A few games show a title and wait for a key before
+loading the rest; their details say so.
+
+- **My Games** is your own shelf: drop tapes (UEF, CSW), disc images
+  (ADFS, DFS) and cover pictures on it, and say what hardware each game
+  wants (a memory upgrade, a Plus 1, a Plus 3) and how it starts (CHAIN"",
+  booting the disc, or a command to type). They're kept in Application
+  Support/MacElk/My Games.
+- **Quick saves:** while a game from the library is playing, File ▸ Quick
+  Save (⇧⌘F6) saves it exactly as it is, tape and all, and Quick Load
+  (⇧⌘F5) goes back. The last five are kept per game, and shown with their
+  screenshots in the game's details.
+
+The games are their publishers' and authors' work; see
+`Sources/ElkLibrary/TAPES.md` and `COVERS.md` for where the tapes and
+covers came from.
+
 ## Using it
 
-- MacElk opens with a welcome screen: switch on an Electron, open a tape,
-  disc or save state, or choose its hardware. Window ▸ Welcome to MacElk
-  (⇧⌘1) brings it back; Settings ▸ General can open straight into an
-  Electron instead.
+- MacElk opens with a welcome screen: switch on an Electron, browse the
+  Game Library, open a tape, disc or save state, or choose its hardware.
+  Window ▸ Welcome to MacElk (⇧⌘1) brings it back; Settings ▸ General can
+  open straight into an Electron or the Game Library instead.
 - Drop a disc, tape or save state on the window, or use the File menu.
   A tape is loaded with CHAIN"" (after *TAPE if there's a Plus 3).
 - **File ▸ Record Tape** records what's SAVEd to the cassette; stopping
@@ -66,6 +97,28 @@ The peripherals follow MAME's Electron devices (Nigel Barnes).
 - **Keyboard:** by default, keys type what they say on the Mac (Settings
   ▸ Keyboard has a physical layout too). Option is FUNC, F1 to F10 are
   FUNC with 1 to 0, Tab and End are COPY, and F12 is BREAK.
+
+## Headless and MCP
+
+`elk` runs an Electron without a window and prints the screen or saves a
+screenshot:
+
+    swift run -c release elk --game repton --screenshot repton.png
+    swift run -c release elk --tape game.uef --load --seconds 5 --text
+    swift run -c release elk --list-games
+
+`--game ID` plays one of the Game Library's top 20 (its tape, the
+hardware it needs and its load command). `--tape FILE --load [COMMAND]`
+loads any tape, with CHAIN"" unless you give a command such as `*RUN`.
+Either way, it runs until the tape has loaded: the motor off for 20
+seconds, nothing read from the tape for 10 (a title screen waiting for a
+key), or the end of the tape. `elk` with no arguments lists the rest
+(`--disc`, `--plus1`, `--plus3`, `--cartridge`, `--type`, ...).
+
+`macelk-mcp` is an MCP server (stdio) that lets an agent drive an
+Electron. `list_games` and `play_game` do the same for the top 20, and
+`load_tape` loads any tape, stopping in the same way. After a game's
+title screen, `press_keys` and `run` carry on.
 
 ## ROMs
 
@@ -86,8 +139,13 @@ ROMBox.
   GPLv3.
 - Elkulator and Clock Signal, for reference.
 - ElectronFpga's ElectronULA.vhd (David Banks), for the ULA's timing.
+- The Game Library's top 20 was voted for by the retro community, for
+  The Lairds Lair's countdown on YouTube. MacElk isn't affiliated with
+  The Lairds Lair.
 
 The Electron's ROMs are copyright Acorn Computers and their successors;
-the expansions' ROMs, their makers'.
+the expansions' ROMs, their makers'. The Game Library's games and their
+covers are copyright their publishers and authors, and aren't covered by
+MacElk's licence.
 
 MacElk is GPLv3 (see LICENSE).

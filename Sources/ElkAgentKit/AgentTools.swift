@@ -142,7 +142,7 @@ public final class AgentTools: Sendable {
         return (notes.isEmpty ? "" : notes + "\n") + "[t=\(seconds(session.machine.cycles))s] screen:\n" + lines.joined(separator: "\n")
     }
 
-    static let tools: [Tool] = coreTools + mediaTools + debugTools + hardwareTools
+    static let tools: [Tool] = coreTools + mediaTools + libraryTools + debugTools + hardwareTools
 
     // MARK: Keys
 

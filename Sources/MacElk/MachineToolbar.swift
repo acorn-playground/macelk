@@ -17,6 +17,10 @@ struct MachineToolbar: CustomizableToolbarContent {
             .help("What's plugged into the Electron (power cycles)")
         }
 
+        ToolbarItem(id: "library") {
+            GameLibraryToolbarButton()
+        }
+
         ToolbarItem(id: "disc") {
             Menu {
                 Button("Open and Boot Disc…") { machine.openDisc() }
@@ -224,5 +228,17 @@ struct MachineLights: View {
         }
         .accessibilityElement()
         .accessibilityLabel("\(label) light \(on ? "on" : "off")")
+    }
+}
+
+/// Opens the Game Library.
+private struct GameLibraryToolbarButton: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button { openWindow(id: BookshelfView.windowID) } label: {
+            Label("Game Library", systemImage: "books.vertical")
+        }
+        .help("The Game Library: the Electron Top 20, ready to play, and your own games (⇧⌘K)")
     }
 }
