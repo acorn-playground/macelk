@@ -14,3 +14,7 @@ DerivedData/
 # The user's own sideways ROMs (not ours to distribute); tests use them
 # when they're here.
 /roms
+
+# The original tapes and covers the Game Library was built from (they now
+# live in Sources/ElkLibrary).
+/discimages
