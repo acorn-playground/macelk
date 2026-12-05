@@ -268,16 +268,19 @@ struct MacElkApp: App {
             WelcomeView()
                 .showsWhatsNewOnLaunch()
         }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(LaunchScreen.atLaunch == .welcome ? .presented : .suppressed)
 
+        // Opened by WhatsNew.shouldShowOnLaunch (once after an update) or the
+        // Help menu, never at launch by itself.
         Window("What's New", id: WhatsNewView.windowID) {
             WhatsNewView()
         }
         .defaultSize(width: 520, height: 520)
         .restorationBehavior(.disabled)
-        .windowStyle(.hiddenTitleBar)
-        .windowResizability(.contentSize)
-        .restorationBehavior(.disabled)
-        .defaultLaunchBehavior(LaunchScreen.atLaunch == .welcome ? .presented : .suppressed)
+        .defaultLaunchBehavior(.suppressed)
 
         Settings {
             SettingsView()

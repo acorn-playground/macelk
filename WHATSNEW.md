@@ -9,6 +9,11 @@ release's section for the GitHub release and Sparkle's update window, and
 won't build a release without one.
 -->
 
+## 1.0.1
+
+- **What's New** opens once after an update, not every time MacElk starts.
+- **The welcome screen** has its full-window look back, without a title bar.
+
 ## 1.0
 
 MacElk 1.0.
