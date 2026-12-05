@@ -321,6 +321,7 @@ final class MachineController {
             discNames = [:]
             bootDiscPath = nil
             tapeName = file.snapshot.hasTape ? "Tape" : nil
+            tapePath = nil
             setOwner(nil)
             Platform.noteRecentDocument(url)
             showToast("Loaded \(url.deletingPathExtension().lastPathComponent)")
@@ -374,6 +375,8 @@ final class MachineController {
     // MARK: Tape
 
     private(set) var tapeName: String?
+    /// The tape file in the recorder (nil for one restored from a state).
+    private(set) var tapePath: String?
 
     func openTape() {
         Platform.chooseFiles(.tapes) { urls in
@@ -401,6 +404,7 @@ final class MachineController {
             typeAtTape("CHAIN \"\"")
         }
         tapeName = owner?.title ?? url.lastPathComponent
+        tapePath = url.standardizedFileURL.path
         setOwner(owner)
         if owner == nil {
             Platform.noteRecentDocument(url)
@@ -484,9 +488,30 @@ final class MachineController {
     func ejectTape() {
         host.send(.insertTape(nil))
         tapeName = nil
+        tapePath = nil
         if snapshotOwner?.kind == .tape {
             setOwner(nil)
         }
+    }
+
+    // MARK: Controls
+
+    /// What the keyboard and gamepad settings of its own are kept by (see
+    /// `KeyboardSettings`): the Game Library game being played, else the
+    /// disc image in drive 0, else the tape file. Nil: nothing in.
+    var controlsID: String? {
+        if let owner = snapshotOwner {
+            return "game:" + owner.id
+        }
+        if let bootDiscPath {
+            return "disc:" + bootDiscPath
+        }
+        return tapePath.map { "tape:" + $0 }
+    }
+
+    /// The name to show for `controlsID`.
+    var controlsName: String? {
+        snapshotOwner?.title ?? discNames[0] ?? (tapePath == nil ? nil : tapeName)
     }
 
     // MARK: Discs
@@ -694,6 +719,7 @@ final class MachineController {
         discNames = [:]
         bootDiscPath = nil
         tapeName = nil
+        tapePath = nil
         if !missing.isEmpty {
             showToast("Can't find \(missing.joined(separator: ", ")): left out")
         }

@@ -111,7 +111,7 @@ final class Joysticks {
         mappingGeneration += 1
         let generation = mappingGeneration
         withObservationTracking {
-            let mode = GamepadSettings.shared.mode, keys = GamepadSettings.shared.mapping
+            let (mode, keys) = GamepadSettings.shared.mapping(game: machine?.controlsID)
             for index in mappers.indices {
                 mappers[index].mode = mode
                 mappers[index].keys = keys

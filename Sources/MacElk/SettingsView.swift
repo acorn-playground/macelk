@@ -4,18 +4,27 @@ import ElkHost
 import SwiftUI
 
 struct SettingsView: View {
+    /// The tab showing (Controls for This Game opens Keyboard).
+    @AppStorage(SettingsView.tabKey) private var tab = "general"
+    static let tabKey = "MacElkSettingsTab"
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             GeneralSettingsView()
                 .tabItem { Label("General", systemImage: "gearshape") }
+                .tag("general")
             DisplaySettingsView()
                 .tabItem { Label("Display", systemImage: "tv") }
+                .tag("display")
             KeyboardSettingsView()
                 .tabItem { Label("Keyboard", systemImage: "keyboard") }
+                .tag("keyboard")
             GamepadSettingsView()
                 .tabItem { Label("Gamepad", systemImage: "gamecontroller") }
+                .tag("gamepad")
             AgentSettingsView()
                 .tabItem { Label("Agents", systemImage: "sparkles") }
+                .tag("agents")
         }
         .frame(width: 520, height: 460)
     }
@@ -131,19 +140,22 @@ struct KeyboardSettingsView: View {
                      : "Keys type what the Mac's layout says: Shift-8 types “*”. Best for typing. Control and the arrows still go by position.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                Text("Option is FUNC (hold it with a letter for a BASIC keyword); F1 to F10 are FUNC with 1 to 0; Caps Lock is CAPS LK; End or Tab is COPY; F12 is BREAK.")
+                Text("Option is FUNC (hold it with a letter for a BASIC keyword); F1 to F10 (with fn, on most Mac keyboards) are FUNC with 1 to 0; Caps Lock is CAPS LK; End or Tab is COPY; F12 is BREAK.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             Section {
-                if settings.mappings.isEmpty {
-                    Text("No custom keys. Add one to put any Electron key on any Mac key (it takes priority in both modes).")
+                GamePicker()
+                if settings.mappings(for: game).isEmpty {
+                    Text(game == nil
+                         ? "No custom keys. Add one to put any Electron key on any Mac key (it takes priority in both modes)."
+                         : "No keys for this game. Keys added here apply while it's in, on top of the keys for all games.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
-                ForEach(settings.mappings) { mapping in
+                ForEach(settings.mappings(for: game)) { mapping in
                     HStack {
                         Text(mapping.macKeyName)
                             .frame(minWidth: 120, alignment: .leading)
@@ -151,7 +163,8 @@ struct KeyboardSettingsView: View {
                             .foregroundStyle(.secondary)
                         Picker("Electron key", selection: Binding(
                             get: { mapping.key },
-                            set: { settings.setMapping(keyCode: mapping.keyCode, macKeyName: mapping.macKeyName, to: $0) }
+                            set: { settings.setMapping(keyCode: mapping.keyCode, macKeyName: mapping.macKeyName, to: $0,
+                                                       game: game) }
                         )) {
                             ForEach(ElkKey.named, id: \.key) { entry in
                                 Text(entry.name).tag(entry.key)
@@ -159,7 +172,7 @@ struct KeyboardSettingsView: View {
                         }
                         .labelsHidden()
                         Button {
-                            settings.removeMapping(keyCode: mapping.keyCode)
+                            settings.removeMapping(keyCode: mapping.keyCode, game: game)
                         } label: {
                             Image(systemName: "minus.circle")
                         }
@@ -179,8 +192,8 @@ struct KeyboardSettingsView: View {
                         Button("Add Mapping…") { startRecording() }
                     }
                     Spacer()
-                    Button("Remove All") { settings.removeAllMappings() }
-                        .disabled(settings.mappings.isEmpty)
+                    Button("Remove All") { settings.removeAllMappings(game: game) }
+                        .disabled(settings.mappings(for: game).isEmpty)
                 }
             }
         }
@@ -188,13 +201,17 @@ struct KeyboardSettingsView: View {
         .onDisappear { stopRecording() }
     }
 
+    /// The game whose keys are showing (nil: all games').
+    private var game: String? { settings.editingGame }
+
     private func startRecording() {
+        let game = game
         recorder = KeyRecorder { event in
             let name = KeyboardSettings.name(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers)
             // Start from what the key does now, then let the user pick.
-            let current = settings.translator().translate(keyCode: event.keyCode, characters: event.characters,
-                                                          modifiers: .init(event.modifierFlags))?.key ?? .space
-            settings.setMapping(keyCode: event.keyCode, macKeyName: name, to: current)
+            let current = settings.translator(game: game).translate(keyCode: event.keyCode, characters: event.characters,
+                                                                    modifiers: .init(event.modifierFlags))?.key ?? .space
+            settings.setMapping(keyCode: event.keyCode, macKeyName: name, to: current, game: game)
             stopRecording()
         }
     }
@@ -207,14 +224,24 @@ struct KeyboardSettingsView: View {
 
 struct GamepadSettingsView: View {
     @State private var settings = GamepadSettings.shared
+    @State private var keyboard = KeyboardSettings.shared
+
+    /// The game whose settings are showing (nil: all games').
+    private var game: String? { keyboard.editingGame }
 
     var body: some View {
+        let config = settings.config(for: game)
+        let mode = settings.mapping(game: game).mode
         Form {
             Section {
-                Picker("Controller is", selection: $settings.mode) {
-                    ForEach(GamepadMode.allCases) { Text($0.name).tag($0) }
+                GamePicker()
+                Picker("Controller is", selection: Binding(get: { config.mode }, set: { settings.setMode($0, game: game) })) {
+                    if game != nil {
+                        Text("As for all games (\(settings.config.mode?.name ?? "Joystick"))").tag(GamepadMode?.none)
+                    }
+                    ForEach(GamepadMode.allCases) { Text($0.name).tag(GamepadMode?.some($0)) }
                 }
-                Text(settings.mode == .joystick
+                Text(mode == .joystick
                      ? "The first controller is the Plus 1's joystick 0 and the second joystick 1: the d-pad or left stick moves it, and A or the right trigger fires. Other buttons press the keys below. (Without a Plus 1, use Keys.)"
                      : "Each button, and each direction of the d-pad and left stick, presses the key below.")
                     .font(.callout)
@@ -230,16 +257,21 @@ struct GamepadSettingsView: View {
                             .frame(minWidth: 140, alignment: .leading)
                         Image(systemName: "arrow.right")
                             .foregroundStyle(.secondary)
-                        if settings.mode == .joystick && button.isJoystick {
+                        if mode == .joystick && button.isJoystick {
                             Text("Joystick")
                                 .foregroundStyle(.secondary)
                             Spacer()
                         } else {
                             Picker("Electron key", selection: Binding(
-                                get: { settings.key(for: button) },
-                                set: { settings.setKey($0, for: button) }
+                                get: { config.key(for: button) },
+                                set: { settings.setKey($0, for: button, game: game) }
                             )) {
-                                Text("None").tag(ElkKey?.none)
+                                if let game {
+                                    let all = settings.mapping(game: nil).keys[button]
+                                    Text("As for all games (\(all?.displayName ?? "None"))").tag(ElkKey?.none)
+                                } else {
+                                    Text("None").tag(ElkKey?.none)
+                                }
                                 ForEach(ElkKey.named, id: \.key) { entry in
                                     Text(entry.name).tag(ElkKey?.some(entry.key))
                                 }
@@ -255,11 +287,57 @@ struct GamepadSettingsView: View {
                     Text("Press a button to see which it is.")
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Reset") { settings.reset() }
+                    Button(game == nil ? "Reset" : "Use All Games' Settings") { settings.reset(game: game) }
                 }
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Which settings the keyboard and gamepad tabs show: all games', or a
+/// game's own (`KeyboardSettings.editingGame`, shared by both).
+struct GamePicker: View {
+    @State private var settings = KeyboardSettings.shared
+
+    var body: some View {
+        Picker("For", selection: $settings.editingGame) {
+            Text("All games").tag(String?.none)
+            if !games.isEmpty {
+                Divider()
+            }
+            ForEach(games, id: \.self) { game in
+                Text(settings.name(of: game)).tag(String?.some(game))
+            }
+        }
+    }
+
+    /// Games to choose from: those in the machines now, those with settings
+    /// of their own, and the one showing.
+    private var games: [String] {
+        let all = MachineController.all.values.compactMap(\.controlsID) + settings.gameMappings.keys
+            + GamepadSettings.shared.gameConfigs.keys + [settings.editingGame].compactMap { $0 }
+        return Set(all).sorted {
+            settings.name(of: $0).localizedStandardCompare(settings.name(of: $1)) == .orderedAscending
+        }
+    }
+}
+
+/// Machine > Controls for This Game: the keyboard and gamepad settings,
+/// showing those for what's in the machine.
+struct GameControlsButton: View {
+    let machine: MachineController?
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Button("Controls for This Game…") {
+            let settings = KeyboardSettings.shared
+            settings.noteName(machine?.controlsName, for: machine?.controlsID)
+            settings.editingGame = machine?.controlsID
+            UserDefaults.standard.set("keyboard", forKey: SettingsView.tabKey)
+            openSettings()
+        }
+        .disabled(machine?.controlsID == nil)
     }
 }
 

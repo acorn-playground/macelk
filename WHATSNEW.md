@@ -9,6 +9,12 @@ release's section for the GitHub release and Sparkle's update window, and
 won't build a release without one.
 -->
 
+## 1.1
+
+- **Function keys:** F1 to F10 (with fn, on most Mac keyboards) are FUNC with 1 to 0, and now work in games and at the BASIC prompt.
+- **Controls for each game:** keyboard mappings and gamepad settings can be set for one game, from Machine ▸ Controls for This Game… or the “For” menu in Settings, as well as for all games.
+- **Exile** starts straight after loading, without asking for a word from its novella.
+
 ## 1.0.1
 
 - **What's New** opens once after an update, not every time MacElk starts.

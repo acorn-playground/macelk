@@ -28,6 +28,9 @@ public struct KeyboardTranslator: Sendable {
         case key(ElkKey, down: Bool)
         /// Press and release CAPS LK (macOS reports Caps Lock as a toggle).
         case tapCapsLock
+        /// Wait this long before the actions after it (and any that follow
+        /// from later events), keeping them in order.
+        case pause(seconds: Double)
     }
 
     public var mode: KeyboardMode
@@ -42,6 +45,8 @@ public struct KeyboardTranslator: Sendable {
         public var function: Bool
     }
     private var held: [UInt16: Held] = [:]
+    /// How long FUNC goes down before a function key's digit.
+    public static let functionLead = 0.04
     /// Shift as the user holds it on the Mac.
     private var macShift = false
 
@@ -79,7 +84,10 @@ public struct KeyboardTranslator: Sendable {
             actions.append(.key(.shift, down: shift))
         }
         if press.function {
+            // The OS only sees FUNC with a key if it was already down when
+            // that key went down: pressed together, it reads a plain digit.
             actions.append(.key(.capsLockFunc, down: true))
+            actions.append(.pause(seconds: Self.functionLead))
         }
         actions.append(.key(press.key, down: true))
         return actions

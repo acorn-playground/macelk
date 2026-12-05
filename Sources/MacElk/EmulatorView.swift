@@ -8,6 +8,9 @@ import SwiftUI
 /// machine. (After MacBeeb's.)
 final class EmulatorNSView: MTKView {
     var host: EmulatorHost?
+    /// The controls ID of what's in the machine, whose own keys win (see
+    /// `KeyboardSettings`).
+    var keyboardGame: () -> String? = { nil }
     var renderer: Renderer?
     /// Called when the window becomes key.
     var onBecomeKey: () -> Void = {}
@@ -119,12 +122,12 @@ final class EmulatorNSView: MTKView {
     /// Rebuilt when the settings change (see `updateTranslator`).
     private var translator = KeyboardSettings.shared.translator()
 
-    /// Picks up keyboard settings changes; keys held across a change still
-    /// release properly.
+    /// Picks up keyboard settings changes, and a change of game; keys held
+    /// across a change still release properly.
     func updateTranslator() {
         let settings = KeyboardSettings.shared
         withObservationTracking {
-            let fresh = settings.translator()
+            let fresh = settings.translator(game: keyboardGame())
             translator.mode = fresh.mode
             translator.customKeys = fresh.customKeys
         } onChange: { [weak self] in
@@ -132,11 +135,24 @@ final class EmulatorNSView: MTKView {
         }
     }
 
+    /// While a pause (a function key's FUNC, held before its digit) is
+    /// running, key actions wait until then, in order.
+    private var pausedUntil = DispatchTime.now()
+
     private func perform(_ actions: [KeyboardTranslator.Action]) {
         for action in actions {
             switch action {
             case .key(let key, let down):
-                host?.send(.key(key, down: down))
+                if pausedUntil > .now() {
+                    let host = self.host
+                    DispatchQueue.main.asyncAfter(deadline: pausedUntil) {
+                        host?.send(.key(key, down: down))
+                    }
+                } else {
+                    host?.send(.key(key, down: down))
+                }
+            case .pause(let seconds):
+                pausedUntil = max(pausedUntil, .now()) + seconds
             case .tapCapsLock:
                 host?.send(.key(.capsLockFunc, down: true))
                 let host = self.host
@@ -182,6 +198,7 @@ struct EmulatorView: NSViewRepresentable {
     let style: DisplayStyle
     let monitor: Monitor
     var onZoom: (Double) -> Void = { _ in }
+    var keyboardGame: () -> String? = { nil }
     var onBecomeKey: () -> Void = {}
     var onClose: () -> Void = {}
 
@@ -192,6 +209,7 @@ struct EmulatorView: NSViewRepresentable {
         view.onZoom = onZoom
         view.onBecomeKey = onBecomeKey
         view.onClose = onClose
+        view.keyboardGame = keyboardGame
         view.colorPixelFormat = .bgra8Unorm
         view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         view.preferredFramesPerSecond = 120

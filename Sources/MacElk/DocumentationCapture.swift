@@ -121,10 +121,54 @@ enum DocumentationCapture {
                     var new = machine.setup
                     new.plus3 = new.plus3 == nil ? .adfs : nil
                     machine.use(new)
+                case "controls":
+                    // Machine > Controls for This Game.
+                    KeyboardSettings.shared.noteName(machine.controlsName, for: machine.controlsID)
+                    KeyboardSettings.shared.editingGame = machine.controlsID
+                    UserDefaults.standard.set("keyboard", forKey: SettingsView.tabKey)
+                    machine.settingsRequested = true
+                case "f1":
+                    // F1 through the window, as a Mac key press (FUNC and 1).
+                    Task { await pressThroughWindow([(0x7A, "")]) }
+                case _ where action.hasPrefix("gamekeys:"):
+                    Task { await typeThroughWindowWithGameKeys(String(action.dropFirst("gamekeys:".count)), machine) }
                 default: break
                 }
             }
         }
+    }
+
+    /// Presses keys (Mac key codes, and the characters they type) through
+    /// the emulator's window, as the keyboard would.
+    static func pressThroughWindow(_ keys: [(UInt16, String)]) async {
+        guard let window = NSApp.windows.first(where: { $0.firstResponder is EmulatorNSView }),
+              let view = window.firstResponder as? EmulatorNSView else { return }
+        for (code, characters) in keys {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: 0,
+                                                   windowNumber: window.windowNumber, context: nil,
+                                                   characters: characters, charactersIgnoringModifiers: characters,
+                                                   isARepeat: false, keyCode: code) else { continue }
+                if type == .keyDown { view.keyDown(with: event) } else { view.keyUp(with: event) }
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+        }
+    }
+
+    /// Presses Q with `tape` in the recorder, which has Q mapped to 9 for
+    /// it alone, then with it ejected, then Return: "9Q" is typed.
+    static func typeThroughWindowWithGameKeys(_ tape: String, _ machine: MachineController) async {
+        let settings = KeyboardSettings.shared
+        let url = URL(fileURLWithPath: tape)
+        let game = "tape:" + url.standardizedFileURL.path
+        defer { settings.removeAllMappings(game: game) }
+        settings.setMapping(keyCode: 0x0C, macKeyName: "Q", to: .digit9, game: game)
+        machine.insertTape(url, load: false)
+        try? await Task.sleep(for: .milliseconds(300))
+        await pressThroughWindow([(0x0C, "q")])
+        machine.ejectTape()
+        try? await Task.sleep(for: .milliseconds(300))
+        await pressThroughWindow([(0x0C, "q"), (0x24, "\r")])
     }
 
     /// Each window is made key first, so it looks active.

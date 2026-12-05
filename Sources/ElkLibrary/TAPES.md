@@ -5,8 +5,14 @@ Each game on the Game Library's shelf plays from its tape image, `Tapes/<game id
 not MacElk's, and aren't covered by its licence.
 
 The tape images were supplied by the project owner on 5 December 2026, and copied here
-unchanged under the catalogue's names (the originals' names are below). All are gzipped
-UEF files.
+under the catalogue's names (the originals' names are below), unchanged except Exile's. All
+are gzipped UEF files.
+
+Exile's tape has its novella question taken out: the game starts straight after loading,
+without asking for a word from the novella that came with it (the novella is widely
+available online). `scripts/patch-exile-novella.py` makes it from the original (whose
+SHA-256 is in the table) and says how; 13 bytes of one block of the game file change, and
+that block's CRC.
 
 A game whose tape file is missing from the bundle is still on the shelf, cover and all,
 marked "Tape not included" and not playable. Putting the file back in `Tapes/` under the
@@ -31,7 +37,7 @@ program is machine code, so the catalogue loads it with `*RUN`.
 | 2 | Citadel | citadel.uef | `Citadel_E.hq.uef` | 24167 | `25055d08c83b88550493dfa59b76c1ce80eecbcb34d8ea9a8c932ae5d491ab78` |  |
 | 3 | Snapper | snapper.uef | `Snapper_E.uef` | 7514 | `f4b119f01d37a37d34163a39180ebbaf5ac467aa88eaf988bd2af5c237212968` |  |
 | 4 | Repton | repton.uef | `Repton_E.uef` | 24399 | `66b615c7c7c4487710e418c47b5628e790099d9fb8c86a2251358cd1d6702ab1` |  |
-| 5 | Exile | exile.uef | `Exile_E.uef` | 50599 | `5f1b1312851a8f437d5c85aabecdf4796f63e54a580b4bda1c83c04f84094db5` |  |
+| 5 | Exile | exile.uef | `Exile_E.uef` | 50599 | `5f1b1312851a8f437d5c85aabecdf4796f63e54a580b4bda1c83c04f84094db5` | As supplied. The bundled tape (`5de0ab539995be48327ed7857236cae9d0b13cf6e98f725f5db5a8873bdfd42d`) is it without the novella question (see above). |
 | 6 | Chuckie Egg | chuckie-egg.uef | `ChuckieEgg_E.uef` | 8182 | `72f80edd924b5aaa359c5c6e547ee9b53d51c694710a8d8d216600258871716c` |  |
 | 7 | Arcadians | arcadians.uef | `Arcadians_E.uef` | 14491 | `ecb2d2004308fc31f2b66778314b33266ef0abf835f539f92dbf5096af39a215` |  |
 | 8 | Palace of Magic | palace-of-magic.uef | `PalaceOfMagic_E.uef` | 24222 | `48c3f24c64a0bbed2e71d6eb7689f421146e6e3b36256026ea4eabeda0879b63` |  |

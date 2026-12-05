@@ -204,6 +204,7 @@ struct MacElkApp: App {
                 Divider()
                 HardwareMenuItems(machine: machine)
                     .disabled(machine == nil)
+                GameControlsButton(machine: machine)
                 Divider()
                 Button("Debugger…") { machine?.debuggerRequested = true }
                     .keyboardShortcut("d", modifiers: [.command, .option])
@@ -325,6 +326,7 @@ struct MachineScreen: View {
     var body: some View {
         EmulatorView(host: machine.host, style: machine.displayStyle, monitor: machine.monitor,
                      onZoom: { machine.pictureZoomed($0) },
+                     keyboardGame: { [weak machine] in machine?.controlsID },
                      onBecomeKey: {
                          Joysticks.shared.machine = machine
                          MachineController.frontmost = machine
