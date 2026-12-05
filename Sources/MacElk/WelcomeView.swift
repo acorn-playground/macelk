@@ -400,6 +400,9 @@ struct BootScreen: View {
     static let commands = ["CHAIN \"\"", "*CAT", "MODE 2", "PRINT \"HELLO\"", "*TAPE", "RUN", "LIST", "VDU 19,0,4;0;"]
     /// OS 1.00's font: 8 bytes a character from space.
     static let font: [UInt8] = Array(ElkROMs.data(.os100).prefix(96 * 8))
+    /// The acorn the OS prints after "Acorn Electron" (as it is on the
+    /// screen), drawn for U+E000.
+    static let acorn: [UInt8] = [0x0C, 0x1E, 0x1E, 0x3F, 0x3F, 0x00, 0x3F, 0x1E]
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 20)) { context in
@@ -448,13 +451,18 @@ struct BootScreen: View {
         let command = Self.commands[index]
         let typed = String(command.prefix(max(0, Int((into - 0.6) * 9))))
         let cursor = Int(time * 2.5) % 2 == 0 ? "_" : " "
-        return ["Acorn Electron", "", "BASIC", "", ">" + typed + cursor]
+        return ["Acorn Electron \u{E000}", "", "BASIC", "", ">" + typed + cursor]
             .map { String($0.prefix(19)) }
     }
 
     private func draw(_ character: Int, at point: CGPoint, pixel: Double, in g: inout GraphicsContext) {
-        guard (32..<128).contains(character) else { return }
-        let glyph = Self.font[(character - 32) * 8..<(character - 32) * 8 + 8]
+        let glyph: ArraySlice<UInt8>
+        if character == 0xE000 {
+            glyph = Self.acorn[...]
+        } else {
+            guard (32..<128).contains(character) else { return }
+            glyph = Self.font[(character - 32) * 8..<(character - 32) * 8 + 8]
+        }
         var path = Path()
         for (row, bits) in glyph.enumerated() {
             for bit in 0..<8 where bits & (0x80 >> bit) != 0 {

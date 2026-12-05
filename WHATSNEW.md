@@ -9,6 +9,13 @@ release's section for the GitHub release and Sparkle's update window, and
 won't build a release without one.
 -->
 
+## 1.0
+
+MacElk 1.0.
+
+- **The welcome screen** shows the acorn the Electron prints after its name, as a real one does.
+- **In a browser, too:** MacElk's Electron now runs in a web page, compiled to WebAssembly. Switch one on at [acornplayground.org](https://acornplayground.org/play/macelk).
+
 ## 0.9
 
 The first release of MacElk, an Acorn Electron emulator for the Mac.
