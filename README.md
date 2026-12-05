@@ -4,6 +4,8 @@ An Acorn Electron emulator for the Mac, built the way MacBeeb is, and from
 much of MacBeeb's code: the 6502, the disc and tape formats, the TV, the
 app around them.
 
+![MacElk playing Repton 3](screenshot.png)
+
 ## Building
 
     scripts/make-app.sh        # .build/app/MacElk.app (ad-hoc signed)
