@@ -20,6 +20,13 @@ struct MacElkApp: App {
             CommandGroup(replacing: .appInfo) {
                 Button("About MacElk") { AboutPanel.show() }
             }
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { Updates.shared.checkForUpdates() }
+                    .disabled(!Updates.shared.isAvailable)
+            }
+            CommandGroup(replacing: .help) {
+                WhatsNewMenuItem()
+            }
             CommandGroup(replacing: .newItem) {
                 NewMachineMenuItem()
                 Divider()
@@ -239,6 +246,7 @@ struct MacElkApp: App {
 
         Window(BookshelfView.title, id: BookshelfView.windowID) {
             BookshelfView()
+                .showsWhatsNewOnLaunch()
         }
         .defaultSize(width: 1040, height: 780)
         .defaultLaunchBehavior(LaunchScreen.atLaunch == .games ? .presented : .suppressed)
@@ -258,7 +266,14 @@ struct MacElkApp: App {
 
         Window("Welcome to MacElk", id: WelcomeView.windowID) {
             WelcomeView()
+                .showsWhatsNewOnLaunch()
         }
+
+        Window("What's New", id: WhatsNewView.windowID) {
+            WhatsNewView()
+        }
+        .defaultSize(width: 520, height: 520)
+        .restorationBehavior(.disabled)
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
@@ -286,6 +301,7 @@ struct MachineWindow: View {
 
     var body: some View {
         MachineScreen(machine: machine)
+            .showsWhatsNewOnLaunch()
             .task {
                 // What the welcome screen or the Game Library opened it for.
                 if let launch = MachineController.pendingLaunch {
@@ -411,6 +427,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
         // Clears out interrupted quick saves, and reads My Games.
         _ = GameLibrary.shared
+        // Starts the background update checks.
+        _ = Updates.shared
         WelcomeReturn.start()
     }
 

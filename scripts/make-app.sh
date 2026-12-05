@@ -4,8 +4,10 @@
 #   scripts/make-app.sh            ad-hoc signed, this Mac's architecture
 #   UNIVERSAL=1 SIGN_IDENTITY="Developer ID Application: ..." scripts/make-app.sh
 #
-# With a signing identity, the app is signed for notarisation: hardened
-# runtime and a secure timestamp. (As MacBeeb's.)
+# With a signing identity, everything is signed for notarisation: hardened
+# runtime and secure timestamps, inside out (scripts/release.sh does this).
+# VERSION, BUILD_NUMBER and SPARKLE_PUBLIC_KEY go into the Info.plist.
+# (As MacBeeb's.)
 set -e
 cd "$(dirname "$0")/.."
 
@@ -18,7 +20,7 @@ BIN=$(swift build -c release $ARCHS --show-bin-path)
 
 APP=.build/app/MacElk.app
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN/MacElk" "$APP/Contents/MacOS/"
 # The MCP server, for agents: claude mcp add macelk -- .../MacElk.app/Contents/MacOS/macelk-mcp --attach
 cp "$BIN/macelk-mcp" "$APP/Contents/MacOS/"
@@ -33,6 +35,16 @@ xcrun actool Resources/AppIcon.icon --compile "$APP/Contents/Resources" --platfo
     --output-partial-info-plist .build/app/AppIcon-partial.plist > /dev/null
 rm .build/app/AppIcon-partial.plist
 cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
+# Sparkle's licence, beside ours.
+cp .build/artifacts/sparkle/Sparkle/LICENSE "$APP/Contents/Resources/Sparkle-LICENSE.txt"
+# The release notes, for Help > What's New.
+cp WHATSNEW.md "$APP/Contents/Resources/WhatsNew.md"
+# ditto keeps the framework's symlinks.
+ditto "$BIN/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+
+if [ -n "$SPARKLE_PUBLIC_KEY" ]; then
+    plutil -replace SUPublicEDKey -string "$SPARKLE_PUBLIC_KEY" "$APP/Contents/Info.plist"
+fi
 
 if [ -n "$VERSION" ]; then
     plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
@@ -43,11 +55,25 @@ fi
 
 IDENTITY="${SIGN_IDENTITY:--}"
 if [ "$IDENTITY" = "-" ]; then
+    # Ad hoc: no hardened runtime, whose library validation would reject
+    # the (also ad hoc, so "different team") Sparkle framework.
     OPTIONS="--timestamp=none"
 else
     OPTIONS="--options runtime --timestamp"
 fi
-codesign --force $OPTIONS --sign "$IDENTITY" "$APP/Contents/MacOS/macelk-mcp"
-codesign --force $OPTIONS --sign "$IDENTITY" "$APP"
+sign() {
+    codesign --force $OPTIONS --sign "$IDENTITY" "$@"
+}
+
+# Sparkle's helpers first (as Sparkle's documentation describes), then the
+# framework, the MCP server and the app.
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+sign "$SPARKLE/XPCServices/Installer.xpc"
+sign --preserve-metadata=entitlements "$SPARKLE/XPCServices/Downloader.xpc"
+sign "$SPARKLE/Autoupdate"
+sign "$SPARKLE/Updater.app"
+sign "$APP/Contents/Frameworks/Sparkle.framework"
+sign "$APP/Contents/MacOS/macelk-mcp"
+sign "$APP"
 codesign --verify --deep --strict "$APP"
 echo "Built $APP"

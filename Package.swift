@@ -18,6 +18,10 @@ let package = Package(
         .executable(name: "MacElk", targets: ["MacElk"]),
         .executable(name: "m6502-gen", targets: ["m6502-gen"]),
     ],
+    dependencies: [
+        // Software updates for the Mac app (as MacBeeb's).
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.6.0"),
+    ],
     targets: [
         // The emulation core: pure Swift, no UI or platform frameworks.
         //
@@ -51,8 +55,13 @@ let package = Package(
         .target(name: "ElkPrint"),
 
         // The Mac app: SwiftUI, AppKit and Metal.
-        .executableTarget(name: "MacElk", dependencies: ["ElkCore", "ElkROMs", "ElkCapture", "ElkHost", "ElkPrint", "ElkAgentKit",
-                                                         "ElkLibrary"]),
+        .executableTarget(
+            name: "MacElk",
+            dependencies: ["ElkCore", "ElkROMs", "ElkCapture", "ElkHost", "ElkPrint", "ElkAgentKit", "ElkLibrary",
+                           .product(name: "Sparkle", package: "Sparkle")],
+            // Sparkle.framework is embedded in Contents/Frameworks.
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
+        ),
 
         // Tools for AI agents, served over MCP (from MacBeeb's BeebAgentKit).
         .target(name: "ElkAgentKit", dependencies: ["ElkCore", "ElkROMs", "ElkCapture", "ElkHost", "ElkLibrary"]),

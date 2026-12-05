@@ -63,7 +63,7 @@
 	<key>CFBundleIconName</key>
 	<string>AppIcon</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1</string>
+	<string>0.9</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>LSApplicationCategoryType</key>
@@ -72,6 +72,10 @@
 	<string>26.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/acorn-playground/macelk/releases/latest/download/appcast.xml</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>GPLv3. Acorn Electron ROMs copyright Acorn Computers and their successors.</string>
 	<key>UTExportedTypeDeclarations</key>

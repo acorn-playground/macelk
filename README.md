@@ -53,6 +53,31 @@ a minute), so it only runs when asked:
 
 The peripherals follow MAME's Electron devices (Nigel Barnes).
 
+## Releases
+
+`scripts/release.sh 1.0` builds a universal app signed with the Developer
+ID, notarises and staples it and a DMG, and makes the Sparkle update zip
+and `appcast.xml` (keeping earlier releases listed). `--publish` then tags
+the commit and creates the GitHub release with all three. The app checks
+`https://github.com/acorn-playground/macelk/releases/latest/download/appcast.xml`
+(MacElk ▸ Check for Updates…, and in the background); builds without the
+signing key, such as `scripts/make-app.sh`'s, don't check.
+
+Before a release, add a `## 1.0` section to `WHATSNEW.md` (newest first:
+an optional line of introduction, then `- ` bullets with inline Markdown);
+the release script won't build without it. The section becomes the GitHub
+release's notes and is embedded in the appcast, so Sparkle's update window
+shows it. The app bundles the whole file: on the first launch after an
+update it opens What's New, with the releases since the version last run
+marked New, and Help ▸ What's New in MacElk opens it any time.
+
+It reads `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` and
+`CSC_NAME` from `.env.local` (ignored by git). The Sparkle EdDSA key is in
+the login keychain under the account `macelk`; create it once with
+`.build/artifacts/sparkle/Sparkle/bin/generate_keys --account macelk`, and
+keep a backup (`-x FILE` exports it): losing it means existing installs
+can't verify new updates.
+
 ## Game Library
 
 Window ▸ Game Library (⇧⌘K), or Browse Games on the welcome screen, opens
@@ -140,6 +165,10 @@ ROMBox.
 - The Tube and the Second Processor, from MacBeeb, after b2 (Tom Seddon):
   GPLv3.
 - Elkulator and Clock Signal, for reference.
+- [Sparkle](https://sparkle-project.org), by Andy Matuschak, Kornel
+  Lesiński, Mayur Pawashe, C.W. Betts and its contributors (MIT, with
+  bsdiff by Colin Percival, sais-lite by Yuta Mori and ed25519 by Orson
+  Peters): how MacElk updates itself.
 - ElectronFpga's ElectronULA.vhd (David Banks), for the ULA's timing.
 - The Game Library's top 20 was voted for by the retro community, for
   The Lairds Lair's countdown on YouTube. MacElk isn't affiliated with
