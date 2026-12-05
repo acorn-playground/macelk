@@ -1,4 +1,8 @@
+#if os(WASI)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 // Sideways RAM cartridges for the Plus 1's slots, as MAME's electron/cart
 // abr.cpp and aqr.cpp (Nigel Barnes, BSD-3-Clause). With their utilities (or

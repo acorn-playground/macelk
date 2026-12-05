@@ -10,7 +10,11 @@
 // It answers in both of the slot's pages. The button holds IRQ while
 // pressed.
 
+#if os(WASI)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 public final class ClickCartridge: BatteryBackedCartridge {
     public let name = "Click"

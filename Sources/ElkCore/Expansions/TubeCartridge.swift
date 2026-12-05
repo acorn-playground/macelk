@@ -1,4 +1,8 @@
+#if os(WASI)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 // Acorn's Tube interface cartridge, with a 6502 Second Processor on its
 // Tube: the cartridge's Tube ULA answers at &FCE0-&FCEF (the BBC Micro's

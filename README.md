@@ -53,6 +53,12 @@ a minute), so it only runs when asked:
 
 The peripherals follow MAME's Electron devices (Nigel Barnes).
 
+## In a browser
+
+`web/` runs MacElk's Electron in a page, compiled to WebAssembly: see
+[web/README.md](web/README.md). It's on the Acorn Playground site at
+[acornplayground.org/play/macelk](https://acornplayground.org/play/macelk).
+
 ## Releases
 
 `scripts/release.sh 1.0` builds a universal app signed with the Developer

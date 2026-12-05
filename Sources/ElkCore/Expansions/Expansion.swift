@@ -1,4 +1,8 @@
+#if os(WASI)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 // The expansion bus: what plugs into the Electron's expansion port (the
 // Plus 1, the Plus 3 and others), and the cartridges that plug into a

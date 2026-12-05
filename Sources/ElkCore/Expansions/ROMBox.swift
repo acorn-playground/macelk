@@ -1,4 +1,8 @@
+#if os(WASI)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 /// Sideways ROM (and RAM) sockets on the expansion port: Slogger's ROMBox
 /// and its kind. Each socket is one paged ROM page (0-7 or 12-15; the ULA

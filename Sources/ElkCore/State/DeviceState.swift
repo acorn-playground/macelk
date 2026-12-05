@@ -1,4 +1,8 @@
+#if os(WASI)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 /// An expansion's or cartridge's state, in a snapshot: one case per kind of
 /// device that has any.

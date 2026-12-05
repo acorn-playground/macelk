@@ -17,6 +17,7 @@ let package = Package(
         .executable(name: "macelk-mcp", targets: ["macelk-mcp"]),
         .executable(name: "MacElk", targets: ["MacElk"]),
         .executable(name: "m6502-gen", targets: ["m6502-gen"]),
+        .executable(name: "ElkWasmModule", targets: ["ElkWasmModule"]),
     ],
     dependencies: [
         // Software updates for the Mac app (as MacBeeb's).
@@ -68,6 +69,18 @@ let package = Package(
         // The MCP server: a headless Electron, or the app's (--attach).
         .executableTarget(name: "macelk-mcp", dependencies: ["ElkAgentKit", "ElkCore", "ElkROMs", "ElkHost"]),
 
+        // WebAssembly: ElkCore behind a flat C ABI, and the module that
+        // exports it, a WASI reactor (as MacBeeb's BeebWasm). scripts/
+        // build-wasm.sh builds it with the Swift SDK for WebAssembly;
+        // natively it's an ordinary library (which the tests call) and a
+        // stub tool.
+        .target(name: "ElkWasm", dependencies: ["ElkCore"]),
+        .executableTarget(
+            name: "ElkWasmModule",
+            dependencies: ["ElkWasm"],
+            linkerSettings: [.unsafeFlags(["-Xclang-linker", "-mexec-model=reactor"], .when(platforms: [.wasi]))]
+        ),
+
         // Headless command-line Electron.
         .executableTarget(name: "elk", dependencies: ["ElkCore", "ElkROMs", "ElkLibrary"]),
 
@@ -78,7 +91,8 @@ let package = Package(
 
         .testTarget(
             name: "ElkCoreTests",
-            dependencies: ["ElkCore", "ElkROMs", "ElkHost", "ElkCapture", "M6502GenKit", "ElkAgentKit", "ElkLibrary"],
+            dependencies: ["ElkCore", "ElkROMs", "ElkHost", "ElkCapture", "M6502GenKit", "ElkAgentKit", "ElkLibrary",
+                           "ElkWasm"],
             resources: [.copy("Resources")]
         ),
     ]

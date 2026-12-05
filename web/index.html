@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MacElk in a browser</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>MacElk <span>an Acorn Electron, in your browser</span></h1>
+    </header>
+    <main>
+      <section id="error" class="error-bar" hidden>
+        <span id="error-text"></span>
+        <button id="error-dismiss" type="button">Dismiss</button>
+      </section>
+
+      <section class="toolbar" aria-label="Machine">
+        <button id="power" type="button" disabled>Power on</button>
+        <button id="break" type="button" disabled title="Break (F12)">Break</button>
+        <button id="pause" type="button" disabled>Pause</button>
+        <label><input id="plus1" type="checkbox" /> Plus 1</label>
+        <select id="plus3" aria-label="Plus 3">
+          <option value="0">No Plus 3</option>
+          <option value="1">Plus 3 (ADFS)</option>
+          <option value="2">Plus 3 with DFS</option>
+        </select>
+        <select id="memory" aria-label="Memory">
+          <option value="0">32K</option>
+          <option value="1">Turbo board</option>
+        </select>
+        <span id="state" class="state">Loading…</span>
+        <span class="leds" aria-label="Lights">
+          <span id="light-caps" class="light" title="Caps Lock">caps</span>
+          <span id="light-tape" class="light" title="Cassette motor">tape</span>
+          <span id="light-disc" class="light" title="Disc drive">disc</span>
+        </span>
+      </section>
+
+      <div class="bezel">
+        <div class="screen-stack">
+          <canvas id="screen" data-drop width="736" height="576" tabindex="0" aria-label="The Electron's screen: click to type"></canvas>
+        </div>
+      </div>
+      <p class="hint">
+        Click the screen to type. <kbd>F12</kbd> is BREAK, <kbd>Tab</kbd> is COPY, <kbd>Option</kbd> is FUNC and
+        <kbd>F1</kbd>–<kbd>F10</kbd> are FUNC with 1–0. Drop a tape or disc on the screen. Keys:
+        <select id="keyboard-mode" aria-label="Keyboard layout">
+          <option value="layout">as your keyboard types them</option>
+          <option value="positional">where they are on an Electron</option>
+        </select>
+      </p>
+
+      <div class="panels">
+        <section class="panel">
+          <h2>Tapes</h2>
+          <div class="toolbar">
+            <label class="file">Insert a tape… <input id="tape-file" type="file" accept=".uef,.csw" /></label>
+            <input id="tape-command" type="text" value='CHAIN""' aria-label="Load command" size="9" />
+            <button id="tape-load" type="button" disabled>Load</button>
+            <button id="tape-rewind" type="button" disabled>Rewind</button>
+            <button id="tape-eject" type="button" disabled>Eject</button>
+          </div>
+          <div class="toolbar">
+            <span id="tape-name" class="state">No tape</span>
+            <progress id="tape-progress" value="0" max="1"></progress>
+            <label><input id="tape-fast" type="checkbox" checked /> Load fast</label>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Discs</h2>
+          <div class="toolbar">
+            <label class="file">Insert a disc… <input id="disc-file" type="file" accept=".adf,.adl,.ssd,.dsd" /></label>
+            <button id="disc-boot" type="button" disabled title="Shift-BREAK: boots the disc">Boot</button>
+            <button id="disc-eject" type="button" disabled>Eject</button>
+            <button id="disc-export" type="button" disabled>Save…</button>
+          </div>
+          <p id="disc-name" class="state"></p>
+        </section>
+
+        <section class="panel">
+          <h2>Type and save</h2>
+          <div class="toolbar">
+            <textarea id="type-text" rows="1" placeholder='PRINT "HELLO"'></textarea>
+            <button id="type" type="button" disabled>Type</button>
+          </div>
+          <div class="toolbar">
+            <button id="save-state" type="button" disabled>Save state…</button>
+            <label class="file">Load state <input id="load-state" type="file" accept=".elkstate" disabled /></label>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Sound and joysticks</h2>
+          <div class="toolbar">
+            <button id="sound" type="button" aria-pressed="false">Sound off</button>
+            <input id="volume" type="range" min="0" max="1" step="0.05" value="0.6" aria-label="Volume" />
+            <span id="sound-meter" class="meter" aria-hidden="true"><span></span></span>
+          </div>
+          <p id="gamepads" class="state"></p>
+        </section>
+      </div>
+
+      <details class="panel">
+        <summary>Performance</summary>
+        <dl id="stats" class="stats"></dl>
+      </details>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

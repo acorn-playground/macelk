@@ -18,3 +18,7 @@ DerivedData/
 # The original tapes and covers the Game Library was built from (they now
 # live in Sources/ElkLibrary).
 /discimages
+
+# The browser build's packages and output.
+/web/node_modules
+/web/dist

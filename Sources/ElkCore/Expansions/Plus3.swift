@@ -11,7 +11,11 @@
 // another page): ACP's 1770 DFS, as Elkulator offers, which keeps its
 // workspace in its own page, so that page is writable.
 
+#if os(WASI)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 public final class Plus3: Expansion {
     public let fdc: WD1770

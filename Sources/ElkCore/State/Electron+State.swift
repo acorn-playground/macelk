@@ -1,4 +1,8 @@
+#if os(WASI)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 extension Electron {
     /// Everything about a running machine, for save states and rewind.
