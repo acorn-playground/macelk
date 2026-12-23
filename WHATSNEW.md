@@ -9,6 +9,10 @@ release's section for the GitHub release and Sparkle's update window, and
 won't build a release without one.
 -->
 
+## 1.1.1
+
+- **Opening files from Finder:** with MacBeeb or MacArch installed too, disc and tape images now offer every app that can open them in Finder's Open With, whichever you installed last. MacBeeb opens `.ssd`, `.dsd`, `.uef` and `.csw` files unless you choose otherwise, and MacArch ADFS discs. To have MacElk open them, select one in Finder, choose File ▸ Get Info, pick MacElk under Open With and click Change All…. Update all the apps you have for this to work fully.
+
 ## 1.1
 
 - **Function keys:** F1 to F10 (with fn, on most Mac keyboards) are FUNC with 1 to 0, and now work in games and at the BASIC prompt.
