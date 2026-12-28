@@ -22,3 +22,7 @@ DerivedData/
 # The browser build's packages and output.
 /web/node_modules
 /web/dist
+
+# The Rust core.
+/target
+/build

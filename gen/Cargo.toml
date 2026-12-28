@@ -1,0 +1,12 @@
+[package]
+name = "m6502-gen"
+description = "Generates the 6502's state machine and opcode tables (core/src/cpu/m6502_generated.rs)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "m6502_gen"
+
+[lints]
+workspace = true
