@@ -172,7 +172,7 @@ impl Rewinder {
 fn thumbnail(machine: &Electron) -> Vec<u32> {
     let Some(tv) = &machine.tv else { return Vec::new() };
     let tv = tv.lock().unwrap_or_else(|e| e.into_inner());
-    let rows = tv.last_frame().chunks_exact(TVOutput::WIDTH).step_by(4);
+    let rows = tv.last_frame().as_chunks::<{ TVOutput::WIDTH }>().0.iter().step_by(4);
     rows.flat_map(|row| row.iter().step_by(4).copied()).collect()
 }
 

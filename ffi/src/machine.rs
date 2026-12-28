@@ -149,7 +149,7 @@ pub extern "C" fn elk_tape_load_started(load: &TapeLoad) -> bool {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn elk_tape_load_free(load: *mut TapeLoad) {
-    drop(unsafe { from_raw(load) });
+    let _ = unsafe { from_raw(load) };
 }
 
 // MARK: Memory

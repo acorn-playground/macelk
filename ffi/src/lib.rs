@@ -15,3 +15,7 @@ mod state;
 mod support;
 #[cfg(not(target_family = "wasm"))]
 mod wire;
+
+#[cfg(any(target_family = "wasm", test))]
+#[cfg_attr(test, allow(dead_code))]
+mod wasm;

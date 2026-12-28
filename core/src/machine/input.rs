@@ -376,7 +376,7 @@ impl Electron {
     pub(crate) fn replay(&mut self, count: u64) {
         let mut remaining = count;
         while remaining > 0 {
-            if self.cycles % REPLAY_CHUNK == 0 {
+            if self.cycles.is_multiple_of(REPLAY_CHUNK) {
                 self.process_key_events();
             }
             let chunk = remaining.min(REPLAY_CHUNK - self.cycles % REPLAY_CHUNK);

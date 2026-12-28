@@ -293,7 +293,7 @@ impl Port {
 
 fn card() -> Port {
     let mut bytes = vec![0; 4096 * BLOCK_SIZE];
-    for (index, block) in bytes.chunks_exact_mut(BLOCK_SIZE).enumerate() {
+    for (index, block) in bytes.as_chunks_mut::<BLOCK_SIZE>().0.iter_mut().enumerate() {
         block[0] = index as u8;
         block[BLOCK_SIZE - 1] = 0xEE;
     }
