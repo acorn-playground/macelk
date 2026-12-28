@@ -1,12 +1,11 @@
-// The WASI (preview 1) imports the Swift module needs, for hosts with no
+// The WASI (preview 1) imports the Rust module needs, for hosts with no
 // WASI of their own (browsers, Cloudflare Workers) and for Node alike.
 //
 // The emulator core doesn't touch files, sockets or the clock to emulate, so most of
 // WASI is refused (ENOSYS, EBADF): there are no preopened directories, no
-// stdin, and stdout/stderr go to callbacks. Swift's runtime asks for its
-// environment and random bytes at start up; the environment turns on
-// deterministic hashing, so the same inputs make the same machine on every
-// host.
+// stdin, and stdout/stderr go to callbacks. Rust's standard library may ask for its
+// environment (there's none) and random bytes; nothing the machine does
+// depends on them, so the same inputs make the same machine on every host.
 
 const ERRNO_SUCCESS = 0;
 const ERRNO_BADF = 8;
@@ -17,7 +16,7 @@ const ERRNO_NOTCAPABLE = 76;
 
 const FILETYPE_CHARACTER_DEVICE = 2;
 
-/** Thrown when the module calls proc_exit (a Swift fatal error exits). */
+/** Thrown when the module calls proc_exit (or a panic does). */
 export class WasiExit extends Error {
   code: number;
   constructor(code: number) {
@@ -39,7 +38,7 @@ export interface WasiOptions {
 export class Wasi {
   memory: WebAssembly.Memory | null = null;
   readonly imports: Record<string, (...args: any[]) => number>;
-  private readonly environment = ["SWIFT_DETERMINISTIC_HASHING=1"];
+  private readonly environment: string[] = [];
   private readonly pending: string[] = ["", ""];
   private readonly outputs: ((text: string) => void)[];
 

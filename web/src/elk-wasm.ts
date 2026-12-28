@@ -1,4 +1,4 @@
-// A typed wrapper around the ElkWasm ABI (Sources/ElkWasm/Exports.swift):
+// A typed wrapper around the ElkWasm ABI (ffi/src/wasm.rs):
 // loading the module, and passing bytes in and out of its linear memory.
 // No DOM, no Node APIs, so the browser and Node (the tests) share it.
 // After MacBeeb's beeb-wasm.ts.
@@ -83,7 +83,7 @@ export class ElkModule {
     return module;
   }
 
-  /** Calls an export, noting a trap (a Swift runtime failure). */
+  /** Calls an export, noting a trap (a panic in the core). */
   call(name: string, ...args: (number | bigint)[]): any {
     if (this.failed) throw new Error("the WebAssembly module failed earlier and can't be used", { cause: this.failed });
     try {

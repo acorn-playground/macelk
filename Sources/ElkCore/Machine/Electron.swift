@@ -33,7 +33,9 @@ public final class Electron {
 
     deinit {
         // Whoever still has a disc or the tape keeps it.
-        for drive in discs.indices where discs[drive] != nil { insertDisc(nil, drive: drive) }
+        for case (let drive, let disc?) in discs.enumerated() {
+            disc.place = .own(elk_machine_insert_disc(core, nil, Int32(drive)))
+        }
         if insertedTape != nil { insertTape(nil) }
         elk_machine_free(core)
     }
@@ -234,13 +236,16 @@ public final class Electron {
         guard discs.indices.contains(drive) else { return }
         let new = disc?.give(to: self)
         let old = elk_machine_insert_disc(core, new, Int32(drive))
-        if let was = discs[drive] {
+        let was = discs[drive]
+        if let was {
             was.place = .own(old)
         } else if let old {
             elk_disc_free(old)
         }
         discs[drive] = disc
         disc?.place = .drive(self, drive)
+        // (Taking it out can finish a write.)
+        was?.tellWritten()
     }
 
     func disc(in drive: Int) -> Disc? {

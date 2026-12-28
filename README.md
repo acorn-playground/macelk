@@ -2,24 +2,46 @@
 
 An Acorn Electron emulator for the Mac, built the way MacBeeb is, and from
 much of MacBeeb's code: the 6502, the disc and tape formats, the TV, the
-app around them.
+app around them. The emulation is Rust; the app is Swift.
 
 ![MacElk playing Repton 3](screenshot.png)
 
 ## Building
 
+You need Xcode and [Rust](https://rustup.rs) (for a universal build,
+`rustup target add aarch64-apple-darwin x86_64-apple-darwin`).
+
     scripts/make-app.sh        # .build/app/MacElk.app (ad-hoc signed)
-    swift run MacElk           # or run it straight from the package
+    scripts/build-core.sh      # or just the core, which the package links; then
+    swift run MacElk           # run it straight from the package
     swift run elk --type 'PRINT 6*7\n' --seconds 2 --text   # headless
 
-Tests boot the emulator, so run them optimised:
+Run `scripts/build-core.sh` again after changing any Rust
+(`PROFILE=quick` makes that take seconds).
 
-    swift test -c release
+The core has its own tests, and the Swift package's run on top of it:
+
+    cargo test
+    scripts/build-core.sh && swift test
 
 Loading every game in the Game Library from its tape takes longer (about
 a minute), so it only runs when asked:
 
     MACELK_GAME_TESTS=1 swift test -c release --filter TopTwentyTapeTests
+
+## How it's put together
+
+- `core/` is the emulator, in Rust: the 6502, the ULA, the expansions,
+  discs, tapes, save states, rewinding and the debugger. It has no user
+  interface, clock or threads. `gen/` writes the 6502's state machine
+  (`core/src/cpu/m6502_generated.rs`): `cargo run -p m6502-gen`.
+- `ffi/` is its C API (`ffi/include/elk.h`; `scripts/check-header.py`
+  checks the two agree), and the WebAssembly module's exports.
+- `Sources/ElkCore` is the C API as Swift: everything else in `Sources`
+  (the app, `elk`, `macelk-mcp`) is written on that.
+
+Save states go both ways between this and the versions of MacElk whose
+core was Swift.
 
 ## What's emulated
 
@@ -171,6 +193,9 @@ ROMBox.
 - The Tube and the Second Processor, from MacBeeb, after b2 (Tom Seddon):
   GPLv3.
 - Elkulator and Clock Signal, for reference.
+- The Rust crates the core uses (plist, serde, lzfse_rust and what they
+  need): see `Licences/Rust crates.txt`, which `scripts/licences.sh`
+  writes.
 - [Sparkle](https://sparkle-project.org), by Andy Matuschak, Kornel
   Lesiński, Mayur Pawashe, C.W. Betts and its contributors (MIT, with
   bsdiff by Colin Percival, sais-lite by Yuta Mori and ed25519 by Orson

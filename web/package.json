@@ -2,7 +2,7 @@
   "name": "macelk-web",
   "private": true,
   "version": "0.1.0",
-  "description": "MacElk's Acorn Electron emulation (ElkCore, compiled to WebAssembly) in a browser",
+  "description": "MacElk's Acorn Electron emulation (its Rust core, compiled to WebAssembly) in a browser",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {

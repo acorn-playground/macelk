@@ -14,6 +14,7 @@ cd "$(dirname "$0")/.."
 if [ -n "$UNIVERSAL" ]; then
     ARCHS="--arch arm64 --arch x86_64"
 fi
+scripts/build-core.sh
 swift build -c release $ARCHS --product MacElk
 swift build -c release $ARCHS --product macelk-mcp
 BIN=$(swift build -c release $ARCHS --show-bin-path)
@@ -37,6 +38,8 @@ rm .build/app/AppIcon-partial.plist
 cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
 # Sparkle's licence, beside ours.
 cp .build/artifacts/sparkle/Sparkle/LICENSE "$APP/Contents/Resources/Sparkle-LICENSE.txt"
+# The licences of the crates the core uses.
+cp "Licences/Rust crates.txt" "$APP/Contents/Resources/Rust-crates-LICENSES.txt"
 # The release notes, for Help > What's New.
 cp WHATSNEW.md "$APP/Contents/Resources/WhatsNew.md"
 # ditto keeps the framework's symlinks.
