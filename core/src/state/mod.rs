@@ -1,8 +1,19 @@
 pub mod arrays;
+pub mod byte_array;
 pub mod data;
+pub mod device_state;
+pub mod electron_state;
 pub mod lz4;
 pub mod m6502_state;
 pub(crate) mod raw_enum;
+pub mod rewinder;
+pub mod save_state_file;
+pub mod swift;
 
+pub use byte_array::ByteArray;
 pub use data::Data;
+pub use device_state::DeviceState;
+pub use electron_state::Snapshot;
 pub use m6502_state::M6502Snapshot;
+pub use rewinder::Rewinder;
+pub use save_state_file::SaveStateFile;

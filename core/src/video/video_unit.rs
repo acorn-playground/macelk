@@ -2,7 +2,7 @@
 //!
 //! Follows b2's VideoDataUnit encoding. Each of the 8 pixels is 16 bits:
 //!
-//!     bits 12-15: x (extra data), 8-11: red, 4-7: green, 0-3: blue
+//! Bits 12-15: x (extra data), 8-11: red, 4-7: green, 0-3: blue.
 //!
 //! pixels[0].x is the unit type; pixels[1].x holds the sync flags.
 //!

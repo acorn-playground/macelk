@@ -22,7 +22,6 @@ dependencies = [
  "m6502-gen",
  "plist",
  "serde",
- "serde_json",
 ]
 
 [[package]]
