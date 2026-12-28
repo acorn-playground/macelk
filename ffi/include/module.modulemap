@@ -1,0 +1,5 @@
+module CElk {
+    header "elk.h"
+    link "elk"
+    export *
+}

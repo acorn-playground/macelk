@@ -31,6 +31,11 @@ impl Electron {
         self.debugger.as_ref().is_some_and(|debugger| debugger.stop_reason().is_some())
     }
 
+    /// Whether the debugger's looking at every bus access: only while there's something to look for.
+    pub fn is_debugger_watching(&self) -> bool {
+        self.debug_hooks
+    }
+
     /// The address of the instruction the CPU is about to execute or is in the middle of.
     pub fn instruction_address(&self) -> u16 {
         if self.cpu.is_about_to_execute() { self.cpu.abus } else { self.cpu.opcode_pc() }

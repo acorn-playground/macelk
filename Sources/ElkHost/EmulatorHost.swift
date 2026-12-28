@@ -267,7 +267,7 @@ public final class EmulatorHost: @unchecked Sendable {
         do {
             let disc = try Disc.fromImage(image, format: format)
             if let onWrite {
-                disc.onTrackWritten = { [unowned disc] _, _ in
+                disc.onWritten = { [unowned disc] in
                     if let bytes = try? disc.toImage(format) {
                         onWrite(bytes)
                     }

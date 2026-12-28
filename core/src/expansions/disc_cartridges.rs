@@ -24,6 +24,7 @@ use crate::state::swift::Payload;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Model {
+    #[serde(rename = "ap34")]
     AP34,
     Pegasus400,
     SolidiskEFS,

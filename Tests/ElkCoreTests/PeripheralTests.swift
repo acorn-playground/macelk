@@ -137,23 +137,6 @@ extension Electron {
 }
 
 @Suite struct TubeTests {
-    /// The Second Processor starts and sends its banner through register
-    /// 1, which the host reads at &FCE1 when &FCE0's bit 7 says there's a
-    /// byte.
-    @Test func secondProcessorSendsItsBanner() {
-        let tube = TubeCartridge(hostROM: nil, clientROM: ElkROMs.data(.tube110))
-        tube.reset(powerOn: true)
-        var text = ""
-        for _ in 0..<200_000 {
-            tube.tick()
-            if let status = tube.read(CartridgeAccess(.fred, offset: 0xE0)), status & 0x80 != 0,
-               let byte = tube.read(CartridgeAccess(.fred, offset: 0xE1)) {
-                text.append(Character(UnicodeScalar(byte)))
-            }
-        }
-        #expect(text.contains("Acorn TUBE 6502 64K"), "\(text.debugDescription)")
-    }
-
     /// Fitted in a Plus 1's slot, the cartridge's host registers are at
     /// &FCE0-&FCEF; with no host ROM in page 13, the OS still starts.
     @Test func tubeCartridgeInPlus1() {
@@ -162,7 +145,7 @@ extension Electron {
             $0.cartridges[0] = .tube(hostROM: nil)
         }
         #expect(machine.screen.contains("BASIC"))
-        #expect(machine.plus1?.slots[0] is TubeCartridge)
+        #expect(machine.plus1?.slots[0]?.kind == .tube(hostROM: nil))
     }
 }
 

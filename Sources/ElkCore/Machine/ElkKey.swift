@@ -1,3 +1,5 @@
+import CElk
+
 /// A key on the Electron's keyboard: its place in the matrix, bit << 4 |
 /// column. The CPU reads the keyboard in paged ROM pages 8 and 9: each of
 /// address lines A0-A13 held low selects a column, and the data bus's low
@@ -99,43 +101,15 @@ public struct ElkKey: RawRepresentable, Hashable, Sendable, Codable {
     /// How `character` is typed on the Electron's keyboard, or nil if it
     /// can't be.
     public static func forCharacter(_ character: Character) -> Typing? {
-        if character == "£" {
-            return Typing(key: .up, shift: true)
-        }
-        guard let ascii = character.asciiValue else { return nil }
-        switch ascii {
-        case 0x61...0x7A: return Typing(key: letters[Int(ascii - 0x61)])
-        case 0x41...0x5A: return Typing(key: letters[Int(ascii - 0x41)], shift: true)
-        case 0x30: return Typing(key: .digit0)
-        case 0x31...0x39: return Typing(key: digits[Int(ascii - 0x31)])
-        default: return symbols[ascii]
-        }
+        guard character.unicodeScalars.count == 1, let scalar = character.unicodeScalars.first else { return nil }
+        var typing = elk_typing()
+        guard elk_key_for_character(scalar.value, &typing) else { return nil }
+        return Typing(key: ElkKey(rawValue: typing.key), shift: typing.shift, ctrl: typing.ctrl)
     }
 
     public static let letters: [ElkKey] = [.a, .b, .c, .d, .e, .f, .g, .h, .i, .j, .k, .l, .m,
                                     .n, .o, .p, .q, .r, .s, .t, .u, .v, .w, .x, .y, .z]
     public static let digits: [ElkKey] = [.digit1, .digit2, .digit3, .digit4, .digit5, .digit6, .digit7, .digit8, .digit9]
-    static let symbols: [UInt8: Typing] = [
-        0x20: Typing(key: .space), 0x0D: Typing(key: .returnKey), 0x0A: Typing(key: .returnKey),
-        0x21: Typing(key: .digit1, shift: true), 0x22: Typing(key: .digit2, shift: true),
-        0x23: Typing(key: .digit3, shift: true), 0x24: Typing(key: .digit4, shift: true),
-        0x25: Typing(key: .digit5, shift: true), 0x26: Typing(key: .digit6, shift: true),
-        0x27: Typing(key: .digit7, shift: true), 0x28: Typing(key: .digit8, shift: true),
-        0x29: Typing(key: .digit9, shift: true), 0x40: Typing(key: .digit0, shift: true),
-        0x2A: Typing(key: .colon, shift: true), 0x3A: Typing(key: .colon),
-        0x2B: Typing(key: .semicolon, shift: true), 0x3B: Typing(key: .semicolon),
-        0x2C: Typing(key: .comma), 0x3C: Typing(key: .comma, shift: true),
-        0x2D: Typing(key: .minus), 0x3D: Typing(key: .minus, shift: true),
-        0x2E: Typing(key: .stop), 0x3E: Typing(key: .stop, shift: true),
-        0x2F: Typing(key: .slash), 0x3F: Typing(key: .slash, shift: true),
-        // The symbols on the cursor keys and COPY.
-        0x7C: Typing(key: .right, shift: true), 0x5C: Typing(key: .right, ctrl: true),
-        0x5E: Typing(key: .left, shift: true), 0x7E: Typing(key: .left, ctrl: true),
-        0x5F: Typing(key: .down, shift: true), 0x7D: Typing(key: .down, ctrl: true),
-        0x7B: Typing(key: .up, ctrl: true),
-        0x5B: Typing(key: .copy, shift: true), 0x5D: Typing(key: .copy, ctrl: true),
-        0x1B: Typing(key: .escape), 0x7F: Typing(key: .delete), 0x08: Typing(key: .delete),
-    ]
 }
 
 extension ElkKey {
@@ -158,21 +132,8 @@ extension ElkKey {
         Self.catalogue.first { $0.key == self }?.name ?? "&" + String(rawValue, radix: 16, uppercase: true)
     }
 
-    public static let namedKeys: [String: ElkKey] = [
-        "RETURN": .returnKey, "ENTER": .returnKey, "SPACE": .space, "SHIFT": .shift, "CTRL": .ctrl,
-        "CONTROL": .ctrl, "ESCAPE": .escape, "ESC": .escape, "DELETE": .delete, "COPY": .copy,
-        "FUNC": .capsLockFunc, "CAPSLOCK": .capsLockFunc, "CAPSLK": .capsLockFunc, "BREAK": .breakKey,
-        "UP": .up, "DOWN": .down, "LEFT": .left, "RIGHT": .right,
-    ]
-
     /// Keys by name: "RETURN", "SHIFT", "FUNC", "A", "1", ":" and so on.
     public static func named(_ name: String) -> ElkKey? {
-        if let key = namedKeys[name.uppercased()] {
-            return key
-        }
-        if name.count == 1, let typing = forCharacter(Character(name)) {
-            return typing.key
-        }
-        return nil
+        UInt8(exactly: give(name) { elk_key_named($0, $1) }).map(ElkKey.init(rawValue:))
     }
 }

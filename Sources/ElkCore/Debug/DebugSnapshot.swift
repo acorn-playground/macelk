@@ -1,8 +1,12 @@
 // Everything a debugger window shows, gathered on the emulation thread in
-// one go and handed to the user interface as a value. (After MacBeeb's.)
+// one go and handed to the user interface as a value. (After MacBeeb's; core/
+// src/debug/debug_snapshot.rs gathers it.)
+
+import CElk
+import Foundation
 
 /// What a debugger front end wants to see.
-public struct DebugView: Sendable, Equatable {
+public struct DebugView: Sendable, Equatable, Encodable {
     /// Where the disassembly starts; nil follows the PC.
     public var disassemblyStart: UInt16?
     public var disassemblyLines = 64
@@ -27,7 +31,7 @@ public struct DebugSnapshot: Sendable {
         public var id: UInt16 { address }
     }
 
-    public struct Register: Sendable, Equatable, Identifiable {
+    public struct Register: Sendable, Equatable, Identifiable, Decodable {
         public var name: String
         public var value: Int
         /// Hex digits to show.
@@ -35,7 +39,7 @@ public struct DebugSnapshot: Sendable {
         public var id: String { name }
     }
 
-    public struct Flag: Sendable, Equatable, Identifiable {
+    public struct Flag: Sendable, Equatable, Identifiable, Decodable {
         public var name: String
         public var set: Bool
         public var id: String { name }
@@ -68,105 +72,79 @@ public struct DebugSnapshot: Sendable {
     public var tracing: Bool
     public var trace: [TraceLine]
 
-    public struct StackEntry: Sendable, Equatable, Identifiable {
+    public struct StackEntry: Sendable, Equatable, Identifiable, Decodable {
         public var address: UInt16
         public var value: UInt8
         public var id: UInt16 { address }
     }
 
-    public init(machine m: Electron, view: DebugView) {
+    public init(machine: Electron, view: DebugView) {
         self.view = view
-        let debugger = m.debugger
+        let debugger = machine.debugger
         stopReason = debugger.stopReason
         stopCount = debugger.stopCount
         isRunningCommand = debugger.isRunningCommand
-        cycles = m.cycles
-        let cpu = m.cpu
-        let pc = m.instructionAddress
-        self.pc = pc
-        atInstruction = m.isAtInstruction
-        registers = [
-            Register(name: "A", value: Int(cpu.a), digits: 2),
-            Register(name: "X", value: Int(cpu.x), digits: 2),
-            Register(name: "Y", value: Int(cpu.y), digits: 2),
-            Register(name: "S", value: Int(cpu.s), digits: 2),
-            Register(name: "P", value: Int(cpu.p), digits: 2),
-            Register(name: "PC", value: Int(pc), digits: 4),
-        ]
-        flags = [("N", cpu.n), ("V", cpu.v), ("D", cpu.d), ("I", cpu.i), ("Z", cpu.z), ("C", cpu.c)]
-            .map { Flag(name: $0.0, set: $0.1) }
-        romPage = m.ula.romPage
-        romPageName = m.romPageName(m.ula.romPage)
-
-        let read = { (a: UInt16) in m.peek(a) }
-        let disassembler = M6502Disassembler(variant: .nmos)
-        // Instructions known to have run are reliable places to start.
-        let known = Set(debugger.tracing ? debugger.trace.last(256).map(\.pc) : [])
-        let start = view.disassemblyStart ?? Self.start(before: pc, known: known, disassembler: disassembler, read: read)
-        let executeBreakpoints = debugger.breakpoints.filter { $0.kind.contains(.execute) && $0.start == $0.end }
-        var address = start
-        var lines: [Line] = []
-        for _ in 0..<view.disassemblyLines {
-            let (text, length) = disassembler.disassemble(at: address, read: read)
-            let bytes = (0..<length).map { read(address &+ UInt16($0)) }
-            var comment: String?
-            if bytes.count == 3, [0x20, 0x4C].contains(bytes[0]) {
-                comment = Debugger.osEntryName(UInt16(bytes[2]) << 8 | UInt16(bytes[1]))
-            }
-            let here = executeBreakpoints.filter { $0.start == address }
-            lines.append(Line(address: address, bytes: bytes, text: text, comment: comment, isPC: address == pc,
-                              breakpoints: here.map(\.id), breakpointEnabled: here.contains { $0.enabled }))
-            let next = address &+ UInt16(length)
-            if next < address { break }
-            address = next
+        let s = take(FromCore.self, give(view) { elk_debug_snapshot(machine.core, $0, $1) })
+        cycles = s.cycles
+        pc = s.pc
+        atInstruction = s.atInstruction
+        registers = s.registers
+        flags = s.flags
+        romPage = s.romPage
+        romPageName = s.romPageName
+        disassembly = s.disassembly.map {
+            Line(address: $0.address, bytes: [UInt8]($0.bytes), text: $0.text, comment: $0.comment, isPC: $0.isPC,
+                 breakpoints: $0.breakpoints, breakpointEnabled: $0.breakpointEnabled)
         }
-        disassembly = lines
-
-        memory = (0..<view.memoryLength).map { m.peek(view.memoryAddress &+ UInt16(truncatingIfNeeded: $0)) }
-        stack = m.stackContents.map { StackEntry(address: $0.address, value: $0.value) }
-        breakpoints = debugger.breakpoints
-        hardware = m.hardwareState
-        tracing = debugger.tracing
-        if tracing {
-            trace = debugger.trace.last(view.traceCount).enumerated().map { index, entry in
-                let text = disassembler.disassemble(at: entry.pc) { a in
-                    let offset = Int(a &- entry.pc)
-                    return offset < entry.bytes.count ? entry.bytes[offset] : 0
-                }.text
-                return TraceLine(index: index, entry: entry, text: text)
-            }
-        } else {
-            trace = []
+        memory = [UInt8](s.memory)
+        stack = s.stack
+        breakpoints = s.breakpoints
+        hardware = s.hardware
+        tracing = s.tracing
+        trace = s.trace.map {
+            let e = $0.entry
+            return TraceLine(index: $0.index, entry: TraceEntry(cycle: e.cycle, pc: e.pc, a: e.a, x: e.x, y: e.y, s: e.s, p: e.p,
+                                                               bytes: [UInt8](e.bytes)), text: $0.text)
         }
     }
 
-    /// A disassembly start a few instructions before `pc` that lands on
-    /// it: preferably one in `known` (addresses instructions ran from).
-    static func start(before pc: UInt16, known: Set<UInt16> = [], disassembler: M6502Disassembler,
-                      read: (UInt16) -> UInt8) -> UInt16 {
-        /// How many instructions from `start` reach `pc` exactly, if any.
-        func lands(from start: UInt16) -> Int? {
-            var address = start
-            var count = 0
-            while address != pc && count < 30 {
-                let next = address &+ UInt16(disassembler.disassemble(at: address, read: read).length)
-                // Stepped over the PC: this start is out of step.
-                if next > pc && address < pc { return nil }
-                address = next
-                count += 1
-            }
-            return address == pc ? count : nil
+    /// What the core gives, with bytes as data.
+    private struct FromCore: Decodable {
+        struct Line: Decodable {
+            var address: UInt16
+            var bytes: Data
+            var text: String
+            var comment: String?
+            var isPC: Bool
+            var breakpoints: [Int]
+            var breakpointEnabled: Bool
         }
-        for back in stride(from: 24, through: 1, by: -1) where known.contains(pc &- UInt16(back)) {
-            if lands(from: pc &- UInt16(back)) != nil {
-                return pc &- UInt16(back)
+
+        struct TraceLine: Decodable {
+            struct Entry: Decodable {
+                var cycle: UInt64
+                var pc: UInt16
+                var a, x, y, s, p: UInt8
+                var bytes: Data
             }
+            var index: Int
+            var entry: Entry
+            var text: String
         }
-        for back in stride(from: 24, through: 1, by: -1) {
-            if let count = lands(from: pc &- UInt16(back)), count >= 4 {
-                return pc &- UInt16(back)
-            }
-        }
-        return pc
+
+        var cycles: UInt64
+        var pc: UInt16
+        var atInstruction: Bool
+        var registers: [Register]
+        var flags: [Flag]
+        var romPage: UInt8
+        var romPageName: String
+        var disassembly: [Line]
+        var memory: Data
+        var stack: [StackEntry]
+        var breakpoints: [Breakpoint]
+        var hardware: [HardwareSection]
+        var tracing: Bool
+        var trace: [TraceLine]
     }
 }

@@ -1,3 +1,5 @@
+// (The cartridges on their own are tested in core/src/expansions/tests.rs.)
+
 import Foundation
 import Testing
 @testable import ElkCore
@@ -42,101 +44,9 @@ import Testing
         #expect(sector == (0..<256).map { UInt8($0) ^ 0x5A })
         #expect(machine.screen.contains(">"))
     }
-
-    @Test func ramInTheEvenPage() {
-        let cart = DiscCartridge(model: .pegasus400, rom: [UInt8](repeating: 0x11, count: 0x8000))
-        cart.write(CartridgeAccess(.rom(qa: false), offset: 0x3800), 0x42)
-        cart.write(CartridgeAccess(.rom(qa: false), offset: 0x37FF), 0x42)
-        #expect(cart.read(CartridgeAccess(.rom(qa: false), offset: 0x3800)) == 0x42)
-        #expect(cart.read(CartridgeAccess(.rom(qa: false), offset: 0x37FF)) == 0x11)
-        #expect(cart.read(CartridgeAccess(.rom(qa: true), offset: 0x3800)) == 0x11)
-    }
-
-    @Test func pegasusSendsDRQToNMIOnlyWhenAsked() throws {
-        let cart = DiscCartridge(model: .pegasus400, rom: [])
-        cart.fdc.drives[0].insert(try Self.patternDisc())
-        cart.write(CartridgeAccess(.fred, offset: 0xC0), 0x09)
-        cart.write(CartridgeAccess(.fred, offset: 0xC4), 0x80)
-        var sawDRQ = false
-        for _ in 0..<4_000_000 where !sawDRQ {
-            cart.tick()
-            sawDRQ = cart.fdc.drq
-        }
-        #expect(sawDRQ)
-        #expect(!cart.nmi)
-        cart.write(CartridgeAccess(.fred, offset: 0xC0), 0x19)
-        #expect(cart.nmi == cart.fdc.drq)
-    }
-}
-
-@Suite struct BankedCartridgeTests {
-    @Test func megaGamesPages() {
-        var image = [UInt8](repeating: 0, count: MegaGamesCartridge.size)
-        // Page 5 of each half: its number and the half.
-        image[5 << 14] = 0x05
-        image[1 << 21 | 5 << 14] = 0x85
-        let cart = MegaGamesCartridge(image: image)
-        cart.write(CartridgeAccess(.fred, offset: 0x00), 5)
-        // Control 0: the even page shows the upper half, the odd the lower.
-        #expect(cart.read(CartridgeAccess(.rom(qa: false), offset: 0)) == 0x85)
-        #expect(cart.read(CartridgeAccess(.rom(qa: true), offset: 0)) == 0x05)
-        // b2 set: b1 chooses the half for both.
-        cart.write(CartridgeAccess(.fred, offset: 0x08), 0x04)
-        #expect(cart.read(CartridgeAccess(.rom(qa: false), offset: 0)) == 0x05)
-        cart.write(CartridgeAccess(.fred, offset: 0x08), 0x06)
-        #expect(cart.read(CartridgeAccess(.rom(qa: true), offset: 0)) == 0x85)
-        // Writes go to the flash.
-        cart.write(CartridgeAccess(.rom(qa: true), offset: 1), 0x77)
-        #expect(cart.read(CartridgeAccess(.rom(qa: false), offset: 1)) == 0x77)
-        cart.reset(powerOn: false)
-        #expect(cart.read(CartridgeAccess(.rom(qa: true), offset: 0)) == 0x00)
-    }
-
-    @Test func stopPressPagesAndRAM() {
-        var rom = [UInt8](repeating: 0, count: 0x10000)
-        for page in 0..<4 { rom[page << 14] = UInt8(0xA0 + page) }
-        let cart = StopPress64Cartridge(rom: rom)
-        #expect(cart.read(CartridgeAccess(.rom(qa: false), offset: 0)) == 0xA0)
-        cart.write(CartridgeAccess(.fred, offset: 0xFA), 3)
-        #expect(cart.read(CartridgeAccess(.fred, offset: 0xFA)) == 3)
-        #expect(cart.read(CartridgeAccess(.rom(qa: false), offset: 0)) == 0xA3)
-        cart.write(CartridgeAccess(.rom(qa: true), offset: 0x2005), 0x99)
-        #expect(cart.read(CartridgeAccess(.rom(qa: true), offset: 0x0005)) == 0x99)
-    }
 }
 
 @Suite struct ClickTests {
-    @Test func clockPagesAndButton() throws {
-        var rom = [UInt8](repeating: 0, count: 0x8000)
-        for page in 0..<4 { rom[page << 13] = UInt8(0xC0 + page) }
-        let click = ClickCartridge(rom: rom)
-        // The clock: this year, in BCD (register 9).
-        click.write(CartridgeAccess(.fred, offset: 0xF8), 9)
-        let year = Calendar.current.component(.year, from: Date()) % 100
-        let got = click.read(CartridgeAccess(.fred, offset: 0xF9))
-        #expect(got == UInt8((year / 10) << 4 | year % 10), "got \(String(got ?? 0, radix: 16)) for \(year)")
-        // ROM page 2, RAM page 1.
-        click.write(CartridgeAccess(.fred, offset: 0xFC), 0x06)
-        #expect(click.read(CartridgeAccess(.fred, offset: 0xFC)) == 0x06)
-        #expect(click.read(CartridgeAccess(.rom(qa: true), offset: 0)) == 0xC2)
-        click.write(CartridgeAccess(.rom(qa: false), offset: 0x2010), 0x5A)
-        #expect(click.ram[1 << 13 | 0x10] == 0x5A)
-        #expect(click.read(CartridgeAccess(.rom(qa: false), offset: 0x2010)) == 0x5A)
-        // The ROM half can't be written.
-        click.write(CartridgeAccess(.rom(qa: false), offset: 0x0010), 0x77)
-        #expect(click.read(CartridgeAccess(.rom(qa: false), offset: 0x0010)) == 0)
-        // Kept: the RAM's sent on once writes stop.
-        var saved: [UInt8]?
-        click.onChange = { saved = $0 }
-        click.write(CartridgeAccess(.rom(qa: false), offset: 0x2011), 0xA5)
-        for _ in 0..<60_000 { click.tick() }
-        #expect(saved?[1 << 13 | 0x11] == 0xA5)
-        // The button.
-        #expect(!click.irq)
-        click.buttonDown = true
-        #expect(click.irq)
-    }
-
     /// Held down, the button keeps the CPU taking interrupts; let go, the
     /// machine carries on.
     @Test func buttonInterruptsTheMachine() {

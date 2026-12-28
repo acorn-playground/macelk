@@ -165,6 +165,14 @@ fn configurations_are_saved() {
     let disc = cartridges[7].as_dictionary().unwrap()["disc"].as_dictionary().unwrap();
     assert_eq!(disc["_0"].as_string(), Some("solidiskEFS"));
     assert_eq!(disc["rom"].as_array().unwrap().len(), 3);
+    for (model, name) in Model::ALL.iter().zip(["ap34", "pegasus400", "solidiskEFS"]) {
+        assert_eq!(plist::to_value(model).unwrap().as_string(), Some(name));
+    }
+    for (memory, name) in
+        MemoryUpgrade::ALL.iter().zip(["none", "turbo", "masterRAMBoardTurbo", "masterRAMBoardShadow"])
+    {
+        assert_eq!(plist::to_value(memory).unwrap().as_string(), Some(name));
+    }
 }
 
 #[test]

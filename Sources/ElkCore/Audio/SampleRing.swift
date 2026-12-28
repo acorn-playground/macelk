@@ -1,59 +1,35 @@
-import Synchronization
+import CElk
 
-/// A single-producer, single-consumer ring of audio samples. The emulation
-/// thread writes; the audio render callback reads. Lock-free, so safe to
-/// read from a real-time thread.
+/// A lock-free ring of samples, from one thread to another: the machine's
+/// thread writes, the audio thread reads.
 public final class SampleRing: @unchecked Sendable {
+    let core: OpaquePointer
     public let capacity: Int
-    let storage: UnsafeMutablePointer<Float>
-    /// Total samples written and read, ever. Only the producer stores
-    /// `written`, only the consumer stores `read`.
-    let written = Atomic<Int>(0)
-    let read = Atomic<Int>(0)
 
     public init(capacity: Int) {
         self.capacity = capacity
-        storage = .allocate(capacity: capacity)
-        storage.initialize(repeating: 0, count: capacity)
+        core = elk_ring_new(max(1, capacity))
     }
 
     deinit {
-        storage.deallocate()
+        elk_ring_free(core)
     }
 
     /// Samples waiting to be read.
-    public var count: Int {
-        written.load(ordering: .acquiring) - read.load(ordering: .acquiring)
-    }
+    public var count: Int { elk_ring_count(core) }
 
-    /// Producer: appends a sample, dropping it if the ring is full.
-    @inline(__always)
+    /// Adds a sample, or drops it if there's no room.
     public func write(_ sample: Float) {
-        let w = written.load(ordering: .relaxed)
-        guard w - read.load(ordering: .acquiring) < capacity else { return }
-        storage[w % capacity] = sample
-        written.store(w + 1, ordering: .releasing)
+        elk_ring_write(core, sample)
     }
 
-    /// Consumer: fills `buffer`, padding with the last sample (to avoid a
-    /// click) if there aren't enough. Returns how many were real.
+    /// Reads up to a buffer's worth of samples. Returns how many.
     public func read(into buffer: UnsafeMutableBufferPointer<Float>) -> Int {
-        let r = read.load(ordering: .relaxed)
-        let available = written.load(ordering: .acquiring) - r
-        let n = min(available, buffer.count)
-        for i in 0..<n {
-            buffer[i] = storage[(r + i) % capacity]
-        }
-        let last = n > 0 ? buffer[n - 1] : (r > 0 ? storage[(r - 1) % capacity] : 0)
-        for i in n..<buffer.count {
-            buffer[i] = last
-        }
-        read.store(r + n, ordering: .releasing)
-        return n
+        elk_ring_read(core, buffer.baseAddress, buffer.count)
     }
 
-    /// Consumer: drops everything waiting (sound from before it was heard).
+    /// Drops what's waiting (the reader may do this).
     public func discardAll() {
-        read.store(written.load(ordering: .acquiring), ordering: .releasing)
+        elk_ring_discard_all(core)
     }
 }

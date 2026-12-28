@@ -1,17 +1,13 @@
 // Breakpoints, watchpoints, stepping and tracing for the Electron's 6502.
-// (After MacBeeb's, without its second processors, BASIC debugger,
-// profiler and symbol files.)
+// (core/src/debug/debugger.rs does it.)
 //
-// The machine calls in only while something is set (an enabled breakpoint,
-// a step in progress, tracing): otherwise `Electron.debugHooks` is false
-// and an idle debugger costs one test per bus access. Stops happen on the
-// exact cycle: for an execute breakpoint, the cycle the opcode is fetched,
-// so the CPU is about to execute it; for a read or write, the cycle of the
-// access, mid-instruction.
-//
-// A stop is sticky: the machine won't run again until `resume()` (or a new
-// command). Rewind replays are ignored, so going back in time doesn't
-// stop on, or count, breakpoints.
+// Stops happen on the exact cycle: for an execute breakpoint, the cycle the
+// opcode is fetched, so the CPU is about to execute it; for a read or write,
+// the cycle of the access, mid-instruction. A stop is sticky: the machine
+// won't run again until `resume()` (or a new command).
+
+import CElk
+import Foundation
 
 public struct Breakpoint: Codable, Sendable, Equatable, Identifiable {
     public struct Kind: OptionSet, Codable, Sendable, Hashable {
@@ -117,357 +113,172 @@ public struct TraceEntry: Sendable, Equatable {
     }
 }
 
-/// The last `capacity` instructions, in a ring.
-public struct TraceBuffer: Sendable {
-    public let capacity: Int
-    private var entries: [TraceEntry] = []
-    private var next = 0
+/// The last instructions that ran, while tracing.
+public struct TraceBuffer {
+    let machine: Electron
 
-    public init(capacity: Int) {
-        self.capacity = max(1, capacity)
-        entries.reserveCapacity(min(self.capacity, 4096))
-    }
-
-    mutating func append(_ entry: TraceEntry) {
-        if entries.count < capacity {
-            entries.append(entry)
-        } else {
-            entries[next] = entry
-        }
-        next = (next + 1) % capacity
-    }
+    public var capacity: Int { elk_debug_trace_capacity(machine.core) }
+    public var count: Int { elk_debug_trace_count(machine.core) }
 
     /// The newest `count` entries, oldest first.
     public func last(_ count: Int) -> [TraceEntry] {
-        let n = min(count, entries.count)
-        if entries.count < capacity {
-            return Array(entries.suffix(n))
+        let count = min(max(0, count), self.count)
+        return [elk_trace](unsafeUninitializedCapacity: count) { buffer, used in
+            used = elk_debug_trace(machine.core, buffer.baseAddress, count)
+        }.map { e in
+            TraceEntry(cycle: e.cycle, pc: e.pc, a: e.a, x: e.x, y: e.y, s: e.s, p: e.p,
+                       bytes: Array([e.bytes.0, e.bytes.1, e.bytes.2].prefix(Int(e.length))))
         }
-        return (0..<n).map { entries[(next - n + $0 + capacity) % capacity] }
     }
-
-    public var count: Int { entries.count }
 }
 
-public final class Debugger {
-    unowned let machine: Electron
-
-    public private(set) var breakpoints: [Breakpoint] = []
-    private var nextBreakpointID = 1
-    private var conditions: [Int: DebugExpression] = [:]
-    /// Per address: the kinds of the enabled breakpoints that cover it, so
-    /// most accesses are dismissed with one look.
-    private var flags = [UInt8](repeating: 0, count: 0x10000)
-
-    public private(set) var stopReason: StopReason?
-    /// Counts stops, so two in a row for the same reason can be told apart.
-    public private(set) var stopCount = 0
-    private var command: RunCommand?
-    private var stepTarget: UInt16 = 0
-    private var stepStack: UInt8 = 0
-
-    /// Opcode fetches seen (while the hooks are on), and the instruction a
-    /// data breakpoint last stopped in: read-modify-write instructions
-    /// write twice, but one stop per instruction is enough.
-    private var fetches = 0
-    private var lastDataStop: (address: UInt16, fetch: Int)?
-
-    public private(set) var trace = TraceBuffer(capacity: 1)
-    public private(set) var tracing = false
-
-    init(machine: Electron) {
-        self.machine = machine
+/// Expressions, in conditions and typed in the debugger: numbers (&1900,
+/// 0x1900, %101), registers, flags, CYCLES, the OS's entry points, [&70]
+/// for a byte of memory and {&70} for a word, and C's operators.
+public enum DebugExpression {
+    public struct ParseError: Error, CustomStringConvertible, Equatable {
+        public var message: String
+        public var description: String { message }
     }
 
+    public struct EvaluationError: Error, CustomStringConvertible, Equatable {
+        public var message: String
+        public var description: String { message }
+    }
+}
+
+extension StopReason {
+    /// Nil if the machine isn't stopped.
+    init?(_ stop: elk_stop) {
+        switch stop.kind {
+        case 1: self = .breakpoint(id: Int(stop.id), address: stop.address, kind: Breakpoint.Kind(rawValue: stop.access))
+        case 2: self = .stepped
+        case 3: self = .requested
+        default: return nil
+        }
+    }
+}
+
+extension RunCommand {
+    /// As the core has it: a number, and an address if it's got one.
+    var core: (Int32, UInt16) {
+        switch self {
+        case .continue: (0, 0)
+        case .stepInto: (1, 0)
+        case .stepOver: (2, 0)
+        case .stepOut: (3, 0)
+        case .runTo(let address): (4, address)
+        case .pause: (5, 0)
+        }
+    }
+}
+
+/// A machine's debugger.
+public struct Debugger {
+    let machine: Electron
+    private var core: OpaquePointer { machine.core }
+
     // MARK: Breakpoints
+
+    public var breakpoints: [Breakpoint] { take([Breakpoint].self, elk_debug_breakpoints(core)) }
 
     /// Adds a breakpoint; returns it with its ID. Throws if its condition
     /// doesn't parse.
     @discardableResult
     public func add(_ breakpoint: Breakpoint) throws(DebugExpression.ParseError) -> Breakpoint {
-        var b = breakpoint
-        if let condition = b.condition {
-            conditions[nextBreakpointID] = try DebugExpression(condition)
+        let (added, error) = give(breakpoint) { data, length in
+            withError { elk_debug_add(core, data, length, $0) }
         }
-        b.id = nextBreakpointID
-        b.hitCount = 0
-        nextBreakpointID += 1
-        breakpoints.append(b)
-        updateFlags()
-        return b
+        guard added.data != nil else { throw DebugExpression.ParseError(message: error) }
+        return take(Breakpoint.self, added)
     }
 
     /// Replaces a breakpoint (the one with the same ID), keeping its hit
     /// count.
     public func update(_ breakpoint: Breakpoint) throws(DebugExpression.ParseError) {
-        guard let index = breakpoints.firstIndex(where: { $0.id == breakpoint.id }) else { return }
-        if let condition = breakpoint.condition {
-            conditions[breakpoint.id] = try DebugExpression(condition)
-        } else {
-            conditions[breakpoint.id] = nil
+        let (updated, error) = give(breakpoint) { data, length in
+            withError { elk_debug_update(core, data, length, $0) }
         }
-        var b = breakpoint
-        b.hitCount = breakpoints[index].hitCount
-        breakpoints[index] = b
-        updateFlags()
+        if !updated { throw DebugExpression.ParseError(message: error) }
     }
 
     public func remove(id: Int) {
-        breakpoints.removeAll { $0.id == id }
-        conditions[id] = nil
-        updateFlags()
+        elk_debug_remove(core, Int64(id))
     }
 
     public func removeAllBreakpoints() {
-        breakpoints = []
-        conditions = [:]
-        updateFlags()
+        elk_debug_remove_all(core)
     }
 
-    /// Adds an execute breakpoint at `address`, or removes the ones there.
+    /// Removes the execute breakpoints at `address`, or adds one if there
+    /// are none.
     public func toggleBreakpoint(at address: UInt16) {
-        let existing = breakpoints.filter { $0.kind == .execute && $0.start == address && $0.end == address }
-        if existing.isEmpty {
-            // No condition, so this can't fail.
-            _ = try? add(Breakpoint(start: address))
-        } else {
-            for b in existing { remove(id: b.id) }
-        }
+        elk_debug_toggle(core, address)
     }
 
-    private func updateFlags() {
-        flags = [UInt8](repeating: 0, count: 0x10000)
-        for b in breakpoints where b.enabled {
-            var address = b.start
-            while true {
-                flags[Int(address)] |= b.kind.rawValue
-                if address == b.end { break }
-                address &+= 1
-            }
-        }
-        updateHooks()
-    }
-
-    private func updateHooks() {
-        machine.debugHooks = command != nil || tracing || breakpoints.contains { $0.enabled }
-    }
-
-    /// Takes on `other`'s breakpoints (with their hit counts) and tracing:
-    /// the old machine's, when a power cycle or save state replaces it. Not
-    /// its stop.
+    /// Takes on another machine's breakpoints and tracing (not its stop):
+    /// for when this one replaces it.
     public func adopt(_ other: Debugger) {
-        breakpoints = other.breakpoints
-        nextBreakpointID = other.nextBreakpointID
-        conditions = other.conditions
-        if other.tracing {
-            setTracing(capacity: other.trace.capacity)
-        }
-        updateFlags()
+        elk_debug_adopt(core, other.core)
     }
 
     // MARK: Running
 
-    /// Clears the stop, so the machine can run.
+    public var stopReason: StopReason? { StopReason(elk_debug_stop(core)) }
+    /// Counts stops, so two in a row for the same reason can be told apart.
+    public var stopCount: Int { Int(elk_debug_stop_count(core)) }
+    /// Whether a step (or run to an address) is under way.
+    public var isRunningCommand: Bool { elk_debug_is_running_command(core) }
+
+    /// Lets a stopped machine run on.
     public func resume() {
-        stopReason = nil
-        machine.stopRequested = false
+        elk_debug_resume(core)
     }
 
-    /// Starts `command` and returns at once: the machine stops when it's
-    /// done, as it runs normally.
+    /// Starts a command: the machine does it as it's run.
     public func begin(_ command: RunCommand) {
-        resume()
-        arm(command)
+        elk_debug_begin(core, command.core.0, command.core.1)
     }
 
-    /// Stops the machine at the next instruction. This runs the machine
-    /// on to it (a few cycles at most), so it works when nothing else is
-    /// running the machine; a CPU that never fetches another instruction
-    /// (held in reset, or halted) stops where it is.
+    /// Stops the machine at the next instruction.
     public func pause() {
-        guard stopReason == nil else { return }
-        arm(.pause)
-        var cycles = 0
-        while stopReason == nil && cycles < 1000 {
-            cycles += max(1, machine.run(cycles: 1000 - cycles))
-        }
-        if stopReason == nil {
-            stop(.requested)
-        }
+        elk_debug_pause(core)
+        machine.tellHost()
     }
 
-    /// Whether a command from `begin` is still running.
-    public var isRunningCommand: Bool { command != nil }
-
-    /// Runs `command` to its end, for at most `maxCycles`: for scripts and
-    /// tests (the app uses `begin` and lets the machine run). Returns why
-    /// it stopped, or nil if the time ran out.
+    /// Does a command, running the machine for at most `maxCycles`. Returns
+    /// why it stopped, or nil if it ran out of time.
     @discardableResult
     public func run(_ command: RunCommand, maxCycles: Int) -> StopReason? {
-        resume()
-        arm(command)
-        var remaining = maxCycles
-        while stopReason == nil && remaining > 0 {
-            let ran = machine.run(cycles: min(remaining, 20_000))
-            remaining -= max(ran, 1)
-        }
-        if stopReason == nil {
-            self.command = nil
-            updateHooks()
-        }
-        return stopReason
-    }
-
-    private func arm(_ command: RunCommand) {
-        self.command = command == .continue ? nil : command
-        stepStack = machine.cpu.s
-        let pc = machine.instructionAddress
-        switch command {
-        case .stepOver:
-            // JSR: run to the instruction after it, at the same depth.
-            if machine.peek(pc) == 0x20 {
-                stepTarget = pc &+ 3
-            } else {
-                self.command = .stepInto
-            }
-        case .runTo(let address):
-            stepTarget = address
-        default:
-            break
-        }
-        updateHooks()
-    }
-
-    func stop(_ reason: StopReason) {
-        guard stopReason == nil else { return }
-        stopReason = reason
-        stopCount += 1
-        machine.stopRequested = true
-        // Whatever was running is done.
-        if command != nil {
-            command = nil
-            updateHooks()
-        }
+        defer { machine.tellHost() }
+        return StopReason(elk_debug_run(core, command.core.0, command.core.1, UInt64(max(0, maxCycles))))
     }
 
     // MARK: Tracing
 
+    public var trace: TraceBuffer { TraceBuffer(machine: machine) }
+    public var tracing: Bool { elk_debug_is_tracing(core) }
+
     /// Starts (or with 0, stops) recording the last `capacity`
     /// instructions.
     public func setTracing(capacity: Int) {
-        tracing = capacity > 0
-        trace = TraceBuffer(capacity: capacity)
-        updateHooks()
+        elk_debug_set_tracing(core, max(0, capacity))
     }
 
     // MARK: Expressions
 
-    /// The OS's entry points, by name, for expressions (`PC == OSWRCH`)
-    /// and the disassembly.
-    public static let osEntryPoints: [String: UInt16] = [
-        "OSCLI": 0xFFF7, "OSBYTE": 0xFFF4, "OSWORD": 0xFFF1, "OSWRCH": 0xFFEE, "OSNEWL": 0xFFE7,
-        "OSASCI": 0xFFE3, "OSRDCH": 0xFFE0, "OSFILE": 0xFFDD, "OSARGS": 0xFFDA, "OSBGET": 0xFFD7,
-        "OSBPUT": 0xFFD4, "OSGBPB": 0xFFD1, "OSFIND": 0xFFCE, "OSRDRM": 0xFFB9, "OSEVEN": 0xFFBF,
-        "GSINIT": 0xFFC2, "GSREAD": 0xFFC5, "NVRDCH": 0xFFC8, "NVWRCH": 0xFFCB,
-    ]
-
-    static let osEntryNames: [UInt16: String] = Dictionary(uniqueKeysWithValues: osEntryPoints.map { ($1, $0) })
+    /// Evaluates `text` now (for an address typed in the debugger).
+    public func evaluate(_ text: String) throws(DebugExpression.EvaluationError) -> Int {
+        var value: Int64 = 0
+        let (evaluated, error) = give(text) { text, length in
+            withError { elk_debug_evaluate(core, text, length, &value, $0) }
+        }
+        if !evaluated { throw DebugExpression.EvaluationError(message: error) }
+        return Int(value)
+    }
 
     /// The OS entry point at `address`, if there is one.
     public static func osEntryName(_ address: UInt16) -> String? {
-        osEntryNames[address]
-    }
-
-    /// What expressions see: the registers and flags, CYCLES, memory (as
-    /// the CPU would read it, without side effects) and the OS's entry
-    /// points.
-    public var expressionContext: DebugExpression.Context {
-        let machine = self.machine
-        return DebugExpression.Context(
-            register: { machine.register($0) },
-            readByte: { machine.peek($0) },
-            symbol: { Self.osEntryPoints[$0.uppercased()].map(Int.init) })
-    }
-
-    /// Evaluates `text` now (for an address typed in the debugger).
-    public func evaluate(_ text: String) throws -> Int {
-        try DebugExpression(text).evaluate(expressionContext)
-    }
-
-    // MARK: Hooks
-
-    /// A CPU bus access, while `Electron.debugHooks` is set: called once
-    /// the access has happened (an opcode is on the data bus).
-    @inline(never)
-    func accessed(_ address: UInt16, _ access: M6502.BusAccess) {
-        if machine.rewinder?.isReplaying == true { return }
-        switch access {
-        case .opcode:
-            executing(address)
-        case .write:
-            if flags[Int(address)] & Breakpoint.Kind.write.rawValue != 0 {
-                check(address, .write)
-            }
-        case .data, .address:
-            if flags[Int(address)] & Breakpoint.Kind.read.rawValue != 0 {
-                check(address, .read)
-            }
-        default:
-            break
-        }
-    }
-
-    /// The instruction at `address` is about to run.
-    private func executing(_ address: UInt16) {
-        fetches &+= 1
-        if tracing { record(address) }
-        if flags[Int(address)] & Breakpoint.Kind.execute.rawValue != 0 {
-            check(address, .execute)
-        }
-        guard let command, stopReason == nil else { return }
-        let stack = machine.cpu.s
-        switch command {
-        case .stepInto, .pause:
-            stop(command == .pause ? .requested : .stepped)
-        case .stepOver:
-            if address == stepTarget && stack >= stepStack { stop(.stepped) }
-        case .stepOut:
-            if stack > stepStack { stop(.stepped) }
-        case .runTo:
-            if address == stepTarget { stop(.stepped) }
-        case .continue:
-            break
-        }
-    }
-
-    private func check(_ address: UInt16, _ kind: Breakpoint.Kind) {
-        if kind != .execute, let last = lastDataStop, last.address == address, last.fetch == fetches {
-            return
-        }
-        for index in breakpoints.indices {
-            let b = breakpoints[index]
-            guard b.enabled, b.kind.contains(kind), b.covers(address) else { continue }
-            if let page = b.romPage {
-                guard address >= 0x8000 && address < 0xC000 && machine.ula.romPage == page else { continue }
-            }
-            if let condition = conditions[b.id] {
-                guard (try? condition.isTrue(expressionContext)) == true else { continue }
-            }
-            breakpoints[index].hitCount += 1
-            if let target = b.hitTarget, breakpoints[index].hitCount < target { continue }
-            if kind != .execute {
-                lastDataStop = (address, fetches)
-            }
-            stop(.breakpoint(id: b.id, address: address, kind: kind))
-            return
-        }
-    }
-
-    private func record(_ address: UInt16) {
-        let cpu = machine.cpu
-        let length = M6502InstructionInfo.nmos[Int(machine.peek(address))].length
-        let bytes = (0..<max(1, length)).map { machine.peek(address &+ UInt16($0)) }
-        trace.append(TraceEntry(cycle: machine.cycles, pc: address, a: cpu.a, x: cpu.x, y: cpu.y, s: cpu.s,
-                                p: cpu.p, bytes: bytes))
+        takeText(elk_os_entry_name(address))
     }
 }
