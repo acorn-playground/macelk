@@ -4,17 +4,18 @@ use std::sync::{Arc, Mutex};
 
 use super::configuration::{CartridgeKind, DiscFilingSystem, JoystickInterface, MemoryUpgrade};
 use super::ula::CommsMode;
-use super::{Electron, ElkKey};
+use super::{Configuration, Electron, ElkKey};
 use crate::audio::SampleRing;
 use crate::debug::debugger::kind;
 use crate::debug::{Breakpoint, DebugSnapshot, DebugView, RunCommand, StopReason};
 use crate::devices::DateParts;
 use crate::discs::blank_disc::BlankDisc;
 use crate::discs::disc::Disc;
+use crate::expansions::disc_cartridges::Model;
 use crate::expansions::rom_box::Socket;
 use crate::state::SaveStateFile;
 use crate::tape::uef;
-use crate::test_support::{booted, resource};
+use crate::test_support::{booted, configuration, resource};
 use crate::video::TVOutput;
 
 const NOW: DateParts = DateParts { year: 2026, month: 12, day: 28, weekday: 2, hour: 12, minute: 0, second: 0 };
@@ -105,10 +106,10 @@ fn memory_upgrades_are_faster() {
 fn plus3_saves_and_loads() {
     let mut machine = booted(|c| c.plus3 = Some(DiscFilingSystem::ADFS));
     machine.insert_disc(Some(blank_adfs("Test")), 0).ok().unwrap();
+    machine.type_and_wait("*MOUNT\n");
     machine.type_and_wait("10 PRINT \"SAVED ON ADFS\"\nSAVE \"PROG\"\nNEW\nLOAD \"PROG\"\nRUN\n*CAT\n");
     assert!(machine.screen().contains("SAVED ON ADFS"), "{}", machine.screen());
     assert!(machine.screen().contains("PROG"));
-    println!("{}", machine.screen());
     assert!(machine.drive_mut(0).unwrap().disc_mut().unwrap().take_written());
 }
 
@@ -132,6 +133,38 @@ fn restored_machine_continues_exactly() {
     b.run_seconds(2.0);
     assert!(a.fingerprint() == b.fingerprint());
     assert_eq!(a.screen(), b.screen());
+}
+
+/// Every kind of cartridge, gaps included, as Swift's PropertyListEncoder has them.
+#[test]
+fn configurations_are_saved() {
+    let image = || vec![1, 2, 3].into();
+    let mut c = configuration(|_| {});
+    c.cartridges = vec![
+        None,
+        Some(CartridgeKind::ROM { name: "Game".into(), lower: Some(image()), upper: None }),
+        Some(CartridgeKind::SoundExpansion {}),
+        Some(CartridgeKind::BatteryBackedRAM { contents: Some(image()) }),
+        Some(CartridgeKind::QuarterMegRAM {}),
+        Some(CartridgeKind::Tube { host_rom: Some(image()) }),
+        Some(CartridgeKind::Tube { host_rom: None }),
+        Some(CartridgeKind::Disc { model: Model::SolidiskEFS, rom: image() }),
+        Some(CartridgeKind::MegaGames { image: image() }),
+        Some(CartridgeKind::StopPress64 { rom: image() }),
+        Some(CartridgeKind::Click { rom: image(), ram: Some(image()) }),
+        Some(CartridgeKind::ElkSD { rom: image() }),
+    ];
+    c.rom_box = vec![Socket::ram(6), Socket::rom(5, "A ROM", &[7; 0x2000])];
+    c.plus3 = Some(DiscFilingSystem::ADFSAndDFS);
+    let mut data = Vec::new();
+    plist::to_writer_binary(&mut data, &c).unwrap();
+    assert!(plist::from_bytes::<Configuration>(&data).unwrap() == c);
+    let value: plist::Value = plist::from_bytes(&data).unwrap();
+    let cartridges = value.as_dictionary().unwrap()["cartridges"].as_array().unwrap();
+    assert_eq!(cartridges[0].as_string(), Some("$null"));
+    let disc = cartridges[7].as_dictionary().unwrap()["disc"].as_dictionary().unwrap();
+    assert_eq!(disc["_0"].as_string(), Some("solidiskEFS"));
+    assert_eq!(disc["rom"].as_array().unwrap().len(), 3);
 }
 
 #[test]

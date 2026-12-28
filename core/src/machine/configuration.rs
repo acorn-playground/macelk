@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::expansions::disc_cartridges;
 use crate::expansions::rom_box::Socket;
 use crate::state::ByteArray;
-use crate::state::swift::gaps;
+use crate::state::swift::{gaps, present};
 
 /// The ROM images the machine and its expansions use.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -52,17 +52,26 @@ impl MemoryUpgrade {
 pub enum CartridgeKind {
     /// A ROM cartridge: one image (8K, 16K or 32K), or the two halves.
     #[serde(rename = "rom")]
-    ROM { name: String, lower: Option<ByteArray>, upper: Option<ByteArray> },
+    ROM {
+        name: String,
+        #[serde(default, deserialize_with = "present")]
+        lower: Option<ByteArray>,
+        #[serde(default, deserialize_with = "present")]
+        upper: Option<ByteArray>,
+    },
     /// Complex Software Systems' Sound Expansion.
     SoundExpansion {},
     /// ACP's Advanced Battery-backed RAM (32K), with what it held.
-    BatteryBackedRAM { contents: Option<ByteArray> },
+    BatteryBackedRAM {
+        #[serde(default, deserialize_with = "present")]
+        contents: Option<ByteArray>,
+    },
     /// ACP's Advanced Quarter Meg RAM (256K).
     QuarterMegRAM {},
     /// Acorn's Tube interface with a 6502 Second Processor, and the Electron Tube host ROM (elk-tube-1.21.rom) if there is
     /// one.
     Tube {
-        #[serde(rename = "hostROM")]
+        #[serde(rename = "hostROM", default, deserialize_with = "present")]
         host_rom: Option<ByteArray>,
     },
     /// A disc interface cartridge, with its DFS ROM (8K, 16K or 32K).
@@ -76,7 +85,11 @@ pub enum CartridgeKind {
     /// Slogger's Stop Press 64, with its ROMs.
     StopPress64 { rom: ByteArray },
     /// Slogger's Click, with its ROM and what its RAM held.
-    Click { rom: ByteArray, ram: Option<ByteArray> },
+    Click {
+        rom: ByteArray,
+        #[serde(default, deserialize_with = "present")]
+        ram: Option<ByteArray>,
+    },
     /// RAMTOP Retro's ElkSD-Plus 1, with its MMFS ROM (the card is `Electron::set_sd_card_storage`'s).
     #[serde(rename = "elkSD")]
     ElkSD { rom: ByteArray },

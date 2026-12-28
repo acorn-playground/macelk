@@ -96,3 +96,9 @@ pub mod pages {
         deserializer.deserialize_seq(Pairs)
     }
 }
+
+/// Reads an optional field of something in an array with `gaps`, where serde's own way of reading one isn't available: with
+/// `#[serde(default, deserialize_with = "present")]`.
+pub fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(deserializer: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
+}
