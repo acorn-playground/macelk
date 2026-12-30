@@ -211,3 +211,13 @@ covers are copyright their publishers and authors, and aren't covered by
 MacElk's licence.
 
 MacElk is GPLv3 (see LICENSE).
+
+## Licensing
+
+This project is publicly distributed under the GNU General Public License, version 3.
+
+James Randall, as copyright holder, retains the right to distribute and license his original code under alternative terms, including incorporation into proprietary commercial products published under the Playable Things brand.
+
+Third-party components remain subject to their respective licences. This statement does not alter the rights granted to recipients under the GNU General Public License.
+
+Much of MacElk comes from MacBeeb, parts of which are ported from b2 and jsbeeb, and some follows MAME's source. That work remains its authors' copyright, under their licences: see Credits above and the file headers. The statement above covers only James Randall's original code.
